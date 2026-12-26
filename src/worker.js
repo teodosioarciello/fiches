@@ -25,7 +25,7 @@ function cleanName(v) {
   return n;
 }
 function cleanSettings(s, old = {}) {
-  const o = { start: 1000, chips: [10, 50, 100, 200, 500], vis: 'free', pot: 'host', take: 'all', max: 'free', ...old };
+  const o = { start: 1000, chips: [10, 50, 100, 200, 500], vis: 'free', seats: 20, take: 'all', max: 'free', ...old };
   if (s.start !== undefined) o.start = int(s.start, 0);
   if (s.chips !== undefined) {
     if (!Array.isArray(s.chips)) fail('Tagli non validi');
@@ -33,7 +33,7 @@ function cleanSettings(s, old = {}) {
     if (!o.chips.length || o.chips.length > 6) fail('Servono da 1 a 6 tagli');
   }
   if (s.vis !== undefined) o.vis = ['free', 'show', 'hide'].includes(s.vis) ? s.vis : fail('Visibilità non valida');
-  if (s.pot !== undefined) o.pot = ['host', 'all'].includes(s.pot) ? s.pot : fail('Permesso non valido');
+  if (s.seats !== undefined) o.seats = Number.isInteger(s.seats) && s.seats >= 2 && s.seats <= 20 ? s.seats : fail('I posti al tavolo vanno da 2 a 20');
   if (s.max !== undefined) o.max = ['free', 'pot'].includes(s.max) ? s.max : fail('Limite non valido');
   if (s.take !== undefined) o.take = ['host', 'all'].includes(s.take) ? s.take : fail('Permesso non valido');
   return o;
@@ -153,7 +153,7 @@ const actions = {
   },
   // wins: per ogni livello del piatto, elenco dei vincitori (vuoto = resta nel piatto)
   award(r, me, b) {
-    potRight(r, me);
+    hostOnly(r, me);
     const ls = layers(r);
     if (!ls.length) fail('Il piatto è vuoto');
     // Il client dichiara il piatto che ha visto: se nel frattempo e' cambiato, si rifa'.
@@ -179,7 +179,7 @@ const actions = {
   },
   take(r, me, b) {
     const n = int(b.amount), to = find(r, b.to), pot = potOf(r);
-    if (to !== me) potRight(r, me); else if (r.set.take === 'host') hostOnly(r, me);
+    if (to !== me) hostOnly(r, me); else if (r.set.take === 'host') hostOnly(r, me);
     if (n > pot) fail(`Prelievo oltre il piatto: vuoi prelevare ${eur(n)}, nel piatto ci sono ${eur(pot)}`);
     snap(r, me.id, 'prelievo dal piatto');
     for (const p of r.players) p.bet = 0;
@@ -209,7 +209,9 @@ const actions = {
   },
   settings(r, me, b) {
     hostOnly(r, me);
-    const old = r.set; r.set = cleanSettings(b.set || {}, old);
+    const old = r.set, set = cleanSettings(b.set || {}, old), n = seated(r);
+    if (set.seats < n) fail(`Ci sono già ${n} giocatori al tavolo: i posti non possono essere ${set.seats}`);
+    r.set = set;
     if ((old.max || 'free') !== r.set.max) log(r, 'other', [], r.set.max === 'pot' ? 'Nuova regola: non si punta oltre il piatto' : 'Nuova regola: si può puntare oltre il piatto');
     if (old.vis !== r.set.vis) log(r, 'other', [], { free: 'Ognuno decide se mostrare il proprio stack', show: "L'host rende visibili tutti gli stack", hide: "L'host nasconde tutti gli stack" }[r.set.vis]);
   },
@@ -247,8 +249,9 @@ const actions = {
 };
 const find = (r, id) => r.players.find(p => p.id === id && !p.left) || fail('Giocatore non trovato');
 const budget = (p, n, verb) => { if (n > p.stack) fail(`Fuori budget: vuoi ${verb} ${eur(n)}, hai ${eur(p.stack)}`); };
+const seated = r => r.players.filter(p => !p.left).length;
+const needSeat = r => { const m = r.set.seats || 20; if (seated(r) >= m) fail(`Tavolo pieno: il massimo è ${m} giocatori`); };
 const hostOnly = (r, me) => { if (r.host !== me.id) fail("Può farlo solo l'host"); };
-const potRight = (r, me) => { if (r.set.pot === 'host') hostOnly(r, me); };
 const whenEnded = new Set(['reopen', 'restart', 'leave', 'host', 'claimHost']);
 
 
@@ -323,17 +326,19 @@ export class Room extends DurableObject {
   join(b) {
     const r = this.r || fail('Stanza non trovata: controlla il codice');
     let p = b.token && r.players.find(x => x.token === b.token);
-    if (p) { if (p.left) { p.left = false; log(r, 'other', [p.id], `${p.name} torna al tavolo`); } }
+    if (p) { if (p.left) { needSeat(r); p.left = false; log(r, 'other', [p.id], `${p.name} torna al tavolo`); } }
     else {
       const name = cleanName(b.name);
       p = r.players.find(x => x.name.toLowerCase() === name.toLowerCase());
       if (p) {
         if (!p.claim) fail("Nome già usato. Se sei tu da un altro telefono, chiedi all'host di sbloccare il tuo posto");
+        if (p.left) needSeat(r);
         p.token = rid(16); p.claim = false; p.left = false; this.drop(p.id);
         log(r, 'other', [p.id], `${p.name} rientra da un altro dispositivo`);
       } else {
         if (r.ended) fail('La partita è chiusa');
-        if (r.players.length >= 20) fail('Tavolo pieno');
+        needSeat(r);
+        if (r.players.length >= 60) fail('Troppi giocatori sono passati da questa stanza: aprine una nuova');
         p = newPlayer(r, name); log(r, 'other', [p.id], `${name} si siede al tavolo`);
       }
     }

@@ -37,7 +37,7 @@ background:radial-gradient(circle,#fff8ea 0 45%,var(--c) 46% 54%,transparent 55%
 #joinCode{text-transform:uppercase;letter-spacing:.2em;font-weight:800}
 /* tavolo */
 #game{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
-header{display:flex;gap:8px;align-items:center;padding:max(8px,env(safe-area-inset-top)) 12px 8px}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:max(8px,env(safe-area-inset-top)) 12px 8px}
 header button{min-width:46px}
 #code{letter-spacing:.14em;font-weight:800}
 #net{flex:1;font-size:14px;color:var(--gold)}
@@ -47,12 +47,17 @@ main{overflow-y:auto;padding:0 12px 14px}
 #pot{white-space:nowrap;font-size:clamp(38px,11.5vw,72px);font-weight:850;line-height:1;font-variant-numeric:tabular-nums}
 #potSub{color:var(--soft);min-height:22px;font-size:15px}
 #potBtns{display:flex;gap:8px;justify-content:center;margin-top:8px}
-#players{list-style:none;margin:12px auto 0;padding:0;max-width:760px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 24px}
-#players button{width:100%;display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;gap:10px;align-items:center;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left;min-height:54px;padding:6px 2px;opacity:1}
-#players .dot{width:10px;height:10px;border-radius:50%;background:#ffffff30}#players .on{background:var(--gold)}
-#players b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#players small{color:var(--soft);font-weight:500;font-size:14px}
+#players{list-style:none;margin:12px auto 0;padding:0;max-width:760px;display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:7px}
+#players button{width:100%;height:100%;display:grid;align-content:start;gap:1px;border:1px solid var(--line);border-radius:12px;background:#0002;text-align:left;padding:6px 9px;opacity:1}
+#players .n{display:flex;align-items:center;gap:6px;font-size:15px}
+#players .n b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#players .dot{flex:none;width:8px;height:8px;border-radius:50%;background:#ffffff30}#players .on{background:var(--gold)}
+#players .a{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;min-height:27px}
+#players small{color:var(--soft);font-weight:500;font-size:13px;line-height:1.25}
+#players .bet{background:var(--gold);color:#2c0610;border-color:var(--gold)}#players .bet small{color:#4a2408}#players .bet .on{background:#2c0610}
+#players .away .n b{opacity:.6}#players .bet .dot{background:none;box-shadow:inset 0 0 0 1px #2c061080}#players .bet .on{background:#2c0610}
+#players .draft{border:1px dashed var(--soft)}#players .draft .a{color:var(--soft)}
 .num{font-variant-numeric:tabular-nums;font-weight:800;font-size:19px}
-.bet{background:var(--gold);color:#2c0610;border-radius:20px;padding:1px 10px;font-size:16px;white-space:nowrap}.bet.d{background:none;color:var(--soft);outline:1px dashed var(--soft)}
 .chip small{display:block;font-size:11px;line-height:1;margin-top:-1px}.chip span{line-height:1.05;text-align:center}
 #last{max-width:760px;margin:12px auto 0;color:var(--soft);font-size:15px;display:flex;gap:10px;align-items:center;justify-content:space-between}
 #dock{background:var(--dark);padding:10px 12px max(12px,env(safe-area-inset-bottom))}
@@ -62,8 +67,37 @@ main{overflow-y:auto;padding:0 12px 14px}
 #chips{display:flex;justify-content:space-between;gap:5px;margin:10px auto!important;max-width:460px!important}
 #chips .chip{width:min(58px,14.2vw);height:min(58px,14.2vw)}
 #amtErr{color:var(--gold);font-size:15px;font-weight:650;min-height:21px;margin-top:5px}#pend{text-align:center;padding:12px 0 4px}#pend .num{font-size:30px;display:block;color:var(--gold)}#pend .row{margin-top:10px}#pend button{min-height:56px}
-#calls{font-weight:750;font-size:19px}#calls div{margin-top:4px}#calls b{color:var(--gold)}#calls .d{font-weight:500;font-size:16px;color:var(--soft)}
+#calls{font-weight:750;font-size:19px}#calls div{margin-top:4px}#calls b{color:var(--gold);white-space:nowrap}#calls .d{font-weight:500;font-size:16px;color:var(--soft)}
 #amount{flex:0 1 86px;padding:8px 4px;text-align:center;font-weight:800}#clearBtn{flex:0 0 46px;padding:0}#betBtn,#callBtn{flex:1 1 auto;padding:8px 6px;white-space:nowrap}
+#views{display:flex;flex:1 0 100%;gap:4px;background:var(--dark);border-radius:14px;padding:3px}
+#views button{flex:1;min-height:38px;padding:4px 8px;border:0;background:none;color:var(--soft);white-space:nowrap}#views [aria-pressed=true]{background:#ffffff26;color:var(--cream)}
+#goBet{display:none}#amtErr.ok{color:var(--soft);font-weight:500}
+/* piatto ridotto a riga informativa: viste "Solo io" e telefono girato */
+.slim #felt{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;text-align:left;border-width:0;border-radius:14px;padding:8px 12px}
+.slim #piles{display:none}.slim #potBox{display:flex;align-items:baseline;gap:7px}.slim #pot{font-size:21px}.slim #calls{font-size:16px;flex:1}.slim #calls div{margin:0}.slim #potBtns{margin:0}.slim #potSub{min-height:0}
+/* solo tavolo */
+.v-table #entry,.v-table #hideBtn,.v-table #pend>div:first-child{display:none}.v-table #goBet{display:block}.v-table .pending #goBet{display:none}.v-table #mine .num{font-size:24px}.v-table #pend{padding:0}
+/* solo io */
+.v-me #players{display:none}.v-me #game{grid-template-rows:auto auto minmax(0,1fr)}
+.v-me #dock{display:flex;flex-direction:column;justify-content:safe center;gap:14px;overflow-y:auto}.v-me #dock>div{width:100%;margin:0 auto}
+.v-me #myStack{font-size:clamp(44px,15vw,84px);white-space:nowrap}.v-me #mine{flex-wrap:wrap}
+.v-me #amount{flex:1 0 100%;order:-1;height:76px;font-size:42px;color:var(--gold)}.v-me #entry .row{flex-wrap:wrap}.v-me #entry .row button{min-height:58px}
+.v-me #chips{margin:16px auto!important}.v-me #pendAmt{white-space:nowrap;font-size:clamp(48px,17vw,96px);line-height:1.1}.v-me #pend button{min-height:68px}
+/* telefono girato */
+.land header{flex-wrap:nowrap;padding:6px max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left))}.land header button{min-height:40px}.land #views{flex:0 1 270px;order:2}.land #logBtn,.land #menuBtn{order:3}.land #views button{min-height:34px}
+.land main{padding-left:max(12px,env(safe-area-inset-left))}.land #dock{padding:6px max(12px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}.land.v-table #dock{display:flex;gap:16px;align-items:center}.land.v-table #dock>div{margin:0}.land.v-table #mine{flex:1}.land.v-table #pend{flex:2}.land.v-table #pend .row{margin:0}.land.v-table #pend button{min-height:46px}
+.land #dock>div,.land #felt,.land #players{max-width:none}
+.land.v-all #game{grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}.land.v-all header{grid-column:1/-1}.land.v-all #dock{overflow-y:auto}
+.land.v-me #last{display:none}.land.v-me main{padding-bottom:6px}.land.v-me #felt{padding:3px 12px;flex-wrap:nowrap}.land.v-me #potBtns button{min-height:40px;padding:4px 12px}.land.v-me #calls{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.land.v-me #dock{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0 20px;align-items:center}
+.land.v-me #mine{display:block}.land.v-me #myStack{display:block;font-size:min(9.4vw,23vh);line-height:1.05}.land.v-me #hideBtn{margin-top:6px;min-height:40px}
+.land.v-me #chips{margin:8px 0!important;max-width:none!important}.land.v-me #chips .chip{width:min(58px,7vw);height:min(58px,7vw)}
+.land.v-me #amount{height:54px;font-size:32px}.land.v-me #entry .row button{min-height:46px}
+.land.v-me #pend{padding:0}.land.v-me #pendAmt{font-size:min(9.4vw,23vh)}.land.v-me #pend button{min-height:56px}
+.land.v-all #hideBtn{display:none}.land.v-all #entry .row{flex-wrap:wrap}.land.v-all #amount{flex:1 0 60%;order:-1}.land.v-all #clearBtn{order:-1}.land.v-all #chips .chip{width:min(52px,6.4vw);height:min(52px,6.4vw)}
+/* schermi bassi */
+@media(max-height:700px){.v-me:not(.land) #last{display:none}.v-me:not(.land) #dock{gap:4px}.v-me:not(.land) #myStack{font-size:44px}.v-me:not(.land) #amount{height:56px;font-size:34px}.v-me:not(.land) #entry .row button{min-height:48px}.v-me:not(.land) #chips{margin:8px auto!important}.v-me:not(.land) #pendAmt{font-size:50px}.v-me:not(.land) #pend{padding:0}.v-me:not(.land) #pend button{min-height:54px}}
+@media(max-height:325px){.land.v-me #amount{height:42px}.land.v-me #entry .row button{min-height:38px;padding-block:2px}.land.v-me #chips{margin:4px 0!important}.land.v-me #chips .chip{width:38px;height:38px}.land.v-me #hideBtn{min-height:34px;padding-block:2px}.land.v-me #potBtns button{min-height:34px;padding-block:2px}}
 /* finestre */
 dialog{width:min(480px,100vw);max-width:100vw;max-height:92dvh;margin:auto auto 0;border:0;border-radius:22px 22px 0 0;background:var(--deep);color:var(--cream);padding:20px 18px max(20px,env(safe-area-inset-bottom));overflow-y:auto}
 @media(min-width:700px){dialog{margin:auto;border-radius:22px}}
@@ -78,8 +112,8 @@ dialog .foot{margin-top:18px}#mvList{height:46dvh;overflow-y:auto}
 #toast{position:fixed;left:16px;right:16px;top:max(14px,env(safe-area-inset-top));margin:auto;max-width:440px;background:var(--cream);color:#2c0610;font-weight:650;padding:12px 16px;border-radius:12px;z-index:9}
 @media(max-height:700px){#piles{height:52px}.pile{zoom:.6}#felt{padding:8px 20px 12px}}
 /* vista tavolo */
-.watch #dock{display:none}
-@media(min-width:700px){.watch #pot{font-size:min(14vw,150px)}.watch #felt,.watch #players{max-width:1100px}.watch .num{font-size:28px}.watch #players b{font-size:22px}.watch #calls{font-size:34px}.watch #calls .d{font-size:26px}}
+.watch #dock,.watch #views{display:none}
+@media(min-width:700px) and (min-height:561px){.watch #pot{font-size:min(14vw,150px)}.watch #felt,.watch #players{max-width:1100px}.watch #players{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.watch #players .n{font-size:20px}.watch #players .a{font-size:30px;min-height:42px}.watch #players small{font-size:16px}.watch #calls{font-size:32px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -99,14 +133,14 @@ dialog .foot{margin-top:18px}#mvList{height:46dvh;overflow-y:auto}
 </div>
 
 <div id="game" hidden>
-  <header><button id="code" aria-label="Invita giocatori"></button><span id="net" role="status"></span><button id="logBtn">Mosse</button><button id="menuBtn">Menu</button></header>
+  <header><button id="code" aria-label="Invita giocatori"></button><span id="net" role="status"></span><button id="logBtn">Mosse</button><button id="menuBtn">Menu</button><div id="views" role="group" aria-label="Vista"><button data-v="all">Tutto</button><button data-v="table">Tavolo</button><button data-v="me">Solo io</button></div></header>
   <main>
-    <div id="felt"><div id="piles" aria-hidden="true"></div><div id="pot">0</div><div id="potSub"></div><div id="calls" aria-live="polite"></div>
+    <div id="felt"><div id="piles" aria-hidden="true"></div><div id="potBox"><div id="pot">0</div><div id="potSub"></div></div><div id="calls" aria-live="polite"></div>
       <div id="potBtns"><button class="go" id="awardBtn">Assegna</button><button id="takeBtn">Preleva</button></div></div>
     <ul id="players"></ul>
     <div id="last"><span id="lastTxt"></span><button id="undoBtn">Torna indietro</button></div>
   </main>
-  <div id="dock"><div id="mine"><div><small id="myLabel"></small><span class="num" id="myStack"></span></div><button id="hideBtn"></button></div>
+  <div id="dock"><div id="mine"><div><small id="myLabel"></small><span class="num" id="myStack"></span><small id="myIn"></small></div><button id="hideBtn"></button><button class="go" id="goBet">Punta</button></div>
     <div id="entry"><div id="chips"></div>
       <div class="row"><button id="clearBtn" aria-label="Azzera importo">✕</button><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0,00 €" aria-label="Importo da puntare in euro" aria-describedby="amtErr"><button id="callBtn"></button><button class="go" id="betBtn">Punta</button></div>
       <div id="amtErr" role="status"></div></div>
@@ -187,6 +221,23 @@ function enter(s) {
 function goHome() { const w = es; es = null; w?.close(); sess = null; S = null; store.set('fiches.last', null); $('dlg').close(); $('game').hidden = true; $('home').hidden = false; }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && sess) connect(); });
 
+// ---------- viste ----------
+// Ogni orientamento ricorda la propria vista: girando il telefono si passa a "Solo io".
+let land = false;
+const viewKey = () => 'fiches.vista.' + (land ? 'girato' : 'dritto');
+function layout() {
+  // Su alcuni Android la tastiera accorcia la pagina e la fa sembrare girata: con il telefono dritto non conta.
+  const upright = screen.orientation?.type.startsWith('portrait');
+  land = !upright && innerWidth > innerHeight && innerHeight <= 560;
+  const saved = store.get(viewKey()), v = S && !me() ? 'table' : ['all', 'table', 'me'].includes(saved) ? saved : land ? 'me' : 'all', c = document.body.classList;
+  for (const x of ['all', 'table', 'me']) c.toggle('v-' + x, v === x);
+  c.toggle('land', land); c.toggle('slim', land || v === 'me' || (v === 'table' && !c.contains('watch')));
+  for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.v === v);
+}
+function setView(v) { store.set(viewKey(), v); layout(); }
+addEventListener('resize', layout);
+screen.orientation?.addEventListener?.('change', layout);
+
 // ---------- disegno ----------
 function piles(n) {
   const ch = S.set.chips, out = [];
@@ -194,17 +245,23 @@ function piles(n) {
   return out.map(([i, k]) => `<div class="pile" style="--c:${COL[i]};height:${20 + (k - 1) * 8}px">${Array.from({ length: k }, (_, j) => `<i style="bottom:${j * 8}px"></i>`).join('')}</div>`).join('');
 }
 function render() {
-  const m = me(), host = isHost(), canPot = m && (host || S.set.pot === 'all') && !S.ended, canTake = m && !S.ended && (canPot || S.set.take === 'all');
-  $('game').hidden = false; document.body.classList.toggle('watch', !m);
+  const m = me(), host = isHost(), canPot = m && host && !S.ended, canTake = m && !S.ended && (host || S.set.take === 'all');
+  $('game').hidden = false; document.body.classList.toggle('watch', !m); layout();
   $('code').textContent = S.code;
   $('pot').textContent = fmt(S.pot); $('piles').innerHTML = piles(S.pot);
   $('potSub').textContent = S.ended ? 'Partita chiusa' : S.layers.length > 1 ? S.layers.map((l, i) => (i ? 'laterale ' : 'principale ') + fmt(l.amount)).join(' · ') : 'nel piatto';
   $('potBtns').hidden = !canPot && !canTake; $('awardBtn').hidden = !canPot; $('takeBtn').hidden = !canTake;
-  $('calls').innerHTML = S.players.filter(p => p.pend || p.draft).map(p => p.pend ? `<div>${esc(p.name)} punta <b>${fmt(p.pend)}</b></div>` : `<div class="d">${esc(p.name)} sta scrivendo ${fmt(p.draft)}…</div>`).join(''); $('awardBtn').disabled = $('takeBtn').disabled = !S.pot;
-  $('players').innerHTML = S.players.filter(p => !p.left).map(p => `<li><button data-p="${p.id}" ${m && !S.ended ? '' : 'disabled'}><span class="dot ${p.online ? 'on' : ''}"></span><span><b>${esc(p.name)}${p.id === S.me ? ' (tu)' : ''}</b><small>${[p.id === S.host && 'host', p.allIn && 'all-in', p.bet && 'nel piatto ' + fmt(p.bet), !p.online && 'scollegato', p.id === S.me && p.hidden && 'nascosto agli altri'].filter(Boolean).join(', ')}</small></span><span>${p.pend ? `<span class="num bet">${fmt(p.pend)}</span>` : p.draft ? `<span class="num bet d">${fmt(p.draft)}</span>` : ''}</span><span class="num">${p.stack === null ? '•••' : fmt(p.stack)}</span></button></li>`).join('');
+  // Una puntata si legge per intero; da due in su basta il totale, il dettaglio e' nei riquadri.
+  const act = S.players.filter(p => p.pend), dr = S.players.filter(p => p.draft), sum = act.reduce((a, p) => a + p.pend, 0);
+  $('calls').innerHTML = act.length > 1 ? `<div>${act.length} puntate, totale <b>${fmt(sum)}</b></div>` : act.length ? `<div>${esc(act[0].name)} punta <b>${fmt(sum)}</b></div>` : dr.length ? `<div class="d">${dr.length > 1 ? dr.length + ' giocatori stanno scrivendo…' : `${esc(dr[0].name)} sta scrivendo ${fmt(dr[0].draft)}…`}</div>` : '';
+  $('players').innerHTML = S.players.filter(p => !p.left).map(p => {
+    const notes = [p.stack === null ? 'stack nascosto' : 'ha ' + fmt(p.stack), p.bet && 'nel piatto ' + fmt(p.bet), p.allIn && 'all-in', p.id === S.me && p.hidden && 'nascosto agli altri', p.id === S.host && 'host'].filter(Boolean).map(t => t.replace(' €', '\u00a0€')).join('<br>');
+    return `<li><button data-p="${p.id}" class="${p.pend ? 'bet' : p.draft ? 'draft' : ''}${p.online ? '' : ' away'}" ${m && !S.ended ? '' : 'disabled'}><span class="n"><span class="dot ${p.online ? 'on' : ''}" role="img" aria-label="${p.online ? 'collegato' : 'scollegato'}"></span><b>${esc(p.name)}${p.id === S.me ? ' (tu)' : ''}</b></span><span class="a">${p.pend ? fmt(p.pend) : p.draft ? fmt(p.draft) + '…' : '–'}</span><small>${notes}</small></button></li>`;
+  }).join('');
   $('lastTxt').textContent = S.log.at(-1)?.txt ?? ''; $('undoBtn').hidden = !S.undo;
   if (m) {
-    $('myLabel').textContent = S.ended ? 'Il tuo stack finale' : 'Il tuo stack'; $('myStack').textContent = fmt(m.stack);
+    $('myLabel').textContent = S.ended ? 'Il tuo stack finale' : 'Il tuo stack'; $('myStack').textContent = fmt(m.stack); $('myIn').textContent = m.bet ? 'Già nel piatto: ' + fmt(m.bet) : '';
+    $('mine').parentElement.classList.toggle('pending', !!m.pend); $('goBet').disabled = S.ended;
     $('hideBtn').disabled = S.set.vis !== 'free' || S.ended;
     $('hideBtn').textContent = S.ended ? 'Stack scoperti' : S.set.vis === 'show' ? "Visibile (host)" : S.set.vis === 'hide' ? 'Nascosto (host)' : m.wantsHidden ? 'Mostra agli altri' : 'Nascondi agli altri';
     if ($('chips').dataset.k !== String(S.set.chips)) {
@@ -235,7 +292,8 @@ function dock() {
   for (const b of $('chips').children) b.disabled = !free;
   $('amount').disabled = $('betBtn').disabled = $('callBtn').disabled = !free;
   $('betBtn').textContent = a.n && a.n === m.stack ? 'All-in' : 'Punta';
-  $('amtErr').textContent = !$('amount').value.trim() ? '' : a.err && a.n !== 0 ? a.err : over(a.n || 0).replace(/ €/g, '\u00a0€');
+  const bad = !$('amount').value.trim() ? '' : a.err && a.n !== 0 ? a.err : over(a.n || 0);
+  $('amtErr').textContent = (bad || (a.n ? 'Ti restano ' + fmt(m.stack - a.n) : '')).replace(/ €/g, '\u00a0€'); $('amtErr').classList.toggle('ok', !bad);
   const cap = capped() && S.pot < m.stack, most = cap ? S.pot : m.stack, call = need > 0 && need <= most;
   $('callBtn').textContent = call ? 'Pareggia' : cap ? 'Piatto' : 'Tutto'; $('callBtn').dataset.n = call ? need : most;
   sendDraft();
@@ -285,7 +343,7 @@ const chipTxt0 = c => c % 100 ? plain(c) : String(c / 100);
 function settings() {
   const s = S.set, opt = (v, cur, t) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`;
   open(`<h2>Regole della stanza</h2><label for="sVis">Stack dei giocatori</label><select id="sVis">${opt('free', s.vis, 'Ognuno decide per sé')}${opt('show', s.vis, 'Visibili per tutti')}${opt('hide', s.vis, 'Nascosti per tutti')}</select>
-  <label for="sPot">Chi assegna il piatto a un vincitore</label><select id="sPot">${opt('host', s.pot, "Solo l'host")}${opt('all', s.pot, 'Chiunque')}</select>
+  <label for="sSeats">Numero massimo di giocatori (da 2 a 20)</label><input id="sSeats" inputmode="numeric" autocomplete="off" value="${s.seats || 20}">
   <label for="sMax">Puntata massima</label><select id="sMax">${opt('free', s.max, 'Tutto il proprio stack')}${opt('pot', s.max, 'Non oltre il piatto')}</select>
   <label for="sTake">Chi può prelevare dal piatto</label><select id="sTake">${opt('all', s.take, 'Ognuno per sé')}${opt('host', s.take, "Solo l'host")}</select>
   <label for="sChips">Tagli in euro, separati da spazio (massimo 6)</label><input id="sChips" inputmode="text" autocomplete="off" value="${s.chips.map(chipTxt0).join('  ')}">
@@ -294,7 +352,7 @@ function settings() {
     const chips = $('sChips').value.trim().split(/[\s;]+/).map(read), st = read($('sStart').value), bad = chips.find(c => c.err);
     if (bad) return toast('Tagli: ' + bad.err);
     if (st.err) return toast('Euro iniziali: ' + st.err);
-    if (await act('settings', { set: { vis: $('sVis').value, pot: $('sPot').value, take: $('sTake').value, max: $('sMax').value, chips: chips.map(c => c.n), start: st.n } })) $('dlg').close();
+    if (await act('settings', { set: { vis: $('sVis').value, seats: Number($('sSeats').value), take: $('sTake').value, max: $('sMax').value, chips: chips.map(c => c.n), start: st.n } })) $('dlg').close();
   };
 }
 const KINDS = { bet: 'Puntate', transfer: 'Trasferimenti', take: 'Prelievi', win: 'Vincite', cancel: 'Annullamenti', give: 'Passaggi', adjust: 'Ricariche', other: 'Altro' };
@@ -351,11 +409,13 @@ $('betBtn').onclick = bet;
 $('transferBtn').onclick = () => act('transfer');
 $('cancelBtn').onclick = () => act('cancel');
 $('callBtn').onclick = e => { const n = Number(e.currentTarget.dataset.n); n ? setAmt(n) : toast('Non hai più fiches'); };
+$('views').onclick = e => { const b = e.target.closest('[data-v]'); if (b) setView(b.dataset.v); };
+$('goBet').onclick = () => setView('me');
 $('hideBtn').onclick = () => act('hide', { on: !me().wantsHidden });
 $('undoBtn').onclick = () => ask('Annullare?', `Si annulla: ${S.undo}.`, 'Annulla mossa', () => act('undo'));
 $('awardBtn').onclick = award;
 $('takeBtn').onclick = () => {
-  const all = isHost() || S.set.pot === 'all';
+  const all = isHost();
   askAmount('Preleva dal piatto', `Nel piatto ci sono ${fmt(S.pot)}. Il resto rimane lì.`, 'Preleva', async n => {
     if (n > S.pot) { toast(`Prelievo oltre il piatto: vuoi prelevare ${fmt(n)}, nel piatto ci sono ${fmt(S.pot)}`); return null; }
     return act('take', { to: all ? $('takeTo').value : S.me, amount: n });
