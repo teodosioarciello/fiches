@@ -22,5 +22,7 @@ Con Node.js 22 o successivo: `npm install`, poi `npm run dev`. Per giocare dai t
 - Ogni stanza è un Durable Object con memoria permanente. Si cancella dopo circa 7 giorni di inattività.
 - Il server nasconde davvero gli stack: ai telefoni degli altri il numero non arriva. Chi segue tutte le puntate può comunque ricostruirlo.
 - Con un all-in inferiore alla puntata massima, il piatto si divide da solo in principale e laterali. L'app non sa chi ha passato la mano: chi assegna sceglie il vincitore.
+- Gli importi sono in euro e contati in centesimi interi. L'app tiene solo i conti: non gestisce pagamenti.
+- "Punta" dichiara la puntata a tutti; poi chi punta sceglie TRASFERISCI (va nel piatto) o ANNULLA. Chi vince usa "Preleva", che chiude anche la sua puntata.
 - "Preleva" azzera le puntate del giro e quindi anche la divisione in piatti laterali.
 - `public/qrcode.js` è qrcode-generator 1.4.4 di Kazuhiko Arase, licenza MIT.

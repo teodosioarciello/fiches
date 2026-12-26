@@ -4,16 +4,19 @@ import { DurableObject } from 'cloudflare:workers';
 
 const MAX = 1e9;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const V = 2; // versione dei dati: dalla 2 tutti gli importi sono in centesimi interi
 const WEEK = 7 * 864e5;
 
 class Err extends Error {}
 const fail = m => { throw new Err(m); };
 const rid = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+// 123456 -> "1.234,56 €"
+const eur = c => `${c < 0 ? '-' : ''}${String(Math.floor(Math.abs(c) / 100)).replace(/\B(?=(\d{3})+$)/g, '.')},${String(Math.abs(c) % 100).padStart(2, '0')} €`;
 const json = (o, status = 200) => Response.json(o, { status, headers: { 'Cache-Control': 'no-store' } });
 
 // ---------- controlli sugli input ----------
 function int(v, min = 1) {
-  if (!Number.isSafeInteger(v) || v < min || v > MAX) fail('Importo non valido');
+  if (!Number.isSafeInteger(v) || v < min || v > MAX) fail(v === 0 ? 'L\'importo deve essere maggiore di zero' : v < 0 ? 'L\'importo non può essere negativo' : v > MAX ? `Importo troppo alto: il massimo è ${eur(MAX)}` : 'Importo non valido');
   return v;
 }
 function cleanName(v) {
@@ -22,7 +25,7 @@ function cleanName(v) {
   return n;
 }
 function cleanSettings(s, old = {}) {
-  const o = { start: 1000, chips: [5, 10, 25, 100, 500], vis: 'free', pot: 'host', ...old };
+  const o = { start: 1000, chips: [10, 50, 100, 200, 500], vis: 'free', pot: 'host', take: 'all', ...old };
   if (s.start !== undefined) o.start = int(s.start, 0);
   if (s.chips !== undefined) {
     if (!Array.isArray(s.chips)) fail('Tagli non validi');
@@ -31,7 +34,16 @@ function cleanSettings(s, old = {}) {
   }
   if (s.vis !== undefined) o.vis = ['free', 'show', 'hide'].includes(s.vis) ? s.vis : fail('Visibilità non valida');
   if (s.pot !== undefined) o.pot = ['host', 'all'].includes(s.pot) ? s.pot : fail('Permesso non valido');
+  if (s.take !== undefined) o.take = ['host', 'all'].includes(s.take) ? s.take : fail('Permesso non valido');
   return o;
+}
+// Porta le stanze create con la versione 1 (unita' intere) ai centesimi.
+function migrate(r) {
+  if (!r || r.v === V) return r;
+  r.set = { ...r.set, take: 'all', start: r.set.start * 100, chips: r.set.chips.map(c => c * 100) };
+  r.carry *= 100; r.undo = []; r.v = V;
+  for (const p of r.players) Object.assign(p, { stack: p.stack * 100, bought: p.bought * 100, bet: p.bet * 100, pend: 0 });
+  return r;
 }
 
 // ---------- logica di gioco ----------
@@ -61,11 +73,11 @@ function log(r, txt, who = [], pub = null) {
   if (r.log.length > 150) r.log.shift();
 }
 function snap(r, by, label) {
-  r.undo.push({ by, label, carry: r.carry, p: r.players.map(p => [p.id, p.stack, p.bet, p.bought]) });
+  r.undo.push({ by, label, carry: r.carry, p: r.players.map(p => [p.id, p.stack, p.bet, p.bought, p.pend]) });
   if (r.undo.length > 40) r.undo.shift();
 }
 function newPlayer(r, name) {
-  const p = { id: rid(4), token: rid(16), name, stack: r.set.start, bought: r.set.start, bet: 0, hidden: false, left: false, claim: false };
+  const p = { id: rid(4), token: rid(16), name, stack: r.set.start, bought: r.set.start, bet: 0, pend: 0, hidden: false, left: false, claim: false };
   r.players.push(p);
   return p;
 }
@@ -81,13 +93,13 @@ function view(r, pid, room) {
   const hiddenIds = new Set(r.players.filter(p => isHidden(r, p)).map(p => p.id));
   const last = r.undo[r.undo.length - 1];
   return {
-    code: r.code, host: r.host, set: r.set, ended: r.ended, me: pid || null, pot: potOf(r), layers: layers(r),
+    v: V, code: r.code, host: r.host, set: r.set, ended: r.ended, me: pid || null, pot: potOf(r), layers: layers(r),
     hostAway: !room.online(r.host),
     undo: last && !r.ended && me && (r.host === pid || last.by === pid) ? last.label : null,
     players: r.players.filter(p => !p.left || r.ended).map(p => {
       const secret = hiddenIds.has(p.id) && p.id !== pid;
       return {
-        id: p.id, name: p.name, bet: p.bet, online: room.online(p.id), allIn: isAllIn(p), left: p.left, claim: p.claim,
+        id: p.id, name: p.name, bet: p.bet, pend: p.pend, draft: p.pend || r.ended ? 0 : room.draft(p.id), online: room.online(p.id), allIn: isAllIn(p), left: p.left, claim: p.claim,
         hidden: hiddenIds.has(p.id), wantsHidden: p.id === pid ? p.hidden : undefined,
         stack: secret ? null : p.stack, bought: r.ended || p.id === pid ? p.bought : undefined
       };
@@ -100,20 +112,37 @@ function view(r, pid, room) {
 }
 // Ogni azione riceve: stanza, giocatore, dati, Durable Object
 const actions = {
-  bet(r, me, b) {
+  // La puntata si dichiara (tutti la vedono), poi si trasferisce nel piatto oppure si annulla.
+  bet(r, me, b, room) {
     const n = int(b.amount);
-    if (n > me.stack) fail('Non hai abbastanza fiches');
+    if (me.pend) fail(`Hai già una puntata di ${eur(me.pend)}: trasferiscila o annullala`);
+    budget(me, n, 'puntare');
     snap(r, me.id, `puntata di ${me.name}`);
-    me.stack -= n; me.bet += n;
-    log(r, `${me.name} punta ${n}${me.stack === 0 ? ' (all-in)' : ''}`);
+    me.pend = n; room.setDraft(me.id, 0);
+    log(r, `${me.name} punta ${eur(n)}`);
+  },
+  transfer(r, me) {
+    const n = me.pend || fail('Non hai puntate da trasferire');
+    budget(me, n, 'trasferire');
+    snap(r, me.id, `trasferimento di ${me.name}`);
+    me.pend = 0; me.stack -= n; me.bet += n;
+    log(r, `${me.name} trasferisce ${eur(n)} nel piatto${me.stack === 0 ? ' (all-in)' : ''}`);
+  },
+  cancel(r, me, b) {
+    const p = b.to ? find(r, b.to) : me;
+    if (p !== me) hostOnly(r, me);
+    const n = p.pend || fail('Non ci sono puntate da annullare');
+    snap(r, me.id, `annullamento della puntata di ${p.name}`);
+    p.pend = 0;
+    log(r, `${me.name} annulla la puntata di ${eur(n)}${p === me ? '' : ` di ${p.name}`}`);
   },
   give(r, me, b) {
     const n = int(b.amount), to = find(r, b.to);
     if (to === me) fail('Scegli un altro giocatore');
-    if (n > me.stack) fail('Non hai abbastanza fiches');
+    budget(me, n, 'dare');
     snap(r, me.id, `passaggio di ${me.name}`);
     me.stack -= n; to.stack += n;
-    log(r, `${me.name} dà ${n} a ${to.name}`, [me.id, to.id], `${me.name} dà fiches a ${to.name}`);
+    log(r, `${me.name} dà ${eur(n)} a ${to.name}`, [me.id, to.id], `${me.name} dà fiches a ${to.name}`);
   },
   // wins: per ogni livello del piatto, elenco dei vincitori (vuoto = resta nel piatto)
   award(r, me, b) {
@@ -139,32 +168,32 @@ const actions = {
     });
     for (const p of r.players) { p.bet = 0; p.stack += got.get(p.id) || 0; }
     r.carry = carry;
-    log(r, [...got].map(([id, n]) => `${find(r, id).name} vince ${n}`).join(', ') + (carry ? ` (${carry} restano nel piatto)` : ''));
+    log(r, [...got].map(([id, n]) => `${find(r, id).name} vince ${eur(n)}`).join(', ') + (carry ? ` (${eur(carry)} restano nel piatto)` : ''));
   },
   take(r, me, b) {
-    potRight(r, me);
     const n = int(b.amount), to = find(r, b.to), pot = potOf(r);
-    if (n > pot) fail('Nel piatto non ci sono abbastanza fiches');
+    if (to !== me) potRight(r, me); else if (r.set.take === 'host') hostOnly(r, me);
+    if (n > pot) fail(`Prelievo oltre il piatto: vuoi prelevare ${eur(n)}, nel piatto ci sono ${eur(pot)}`);
     snap(r, me.id, 'prelievo dal piatto');
     for (const p of r.players) p.bet = 0;
-    r.carry = pot - n; to.stack += n;
-    log(r, `${to.name} prende ${n} dal piatto`);
+    r.carry = pot - n; to.stack += n; to.pend = 0;
+    log(r, `${to.name} preleva ${eur(n)} dal piatto`);
   },
   adjust(r, me, b) {
     hostOnly(r, me);
     const to = find(r, b.to), n = b.amount;
     int(Math.abs(n));
-    if (to.stack + n < 0) fail('Il giocatore non ha abbastanza fiches');
+    if (to.stack + n < 0) fail(`${to.name} non ha ${eur(-n)} da togliere`);
     snap(r, me.id, `modifica dello stack di ${to.name}`);
     to.stack += n; to.bought += n;
-    log(r, `${to.name}: ${n > 0 ? 'ricarica di' : 'tolte'} ${Math.abs(n)}`, [to.id, me.id], `${to.name}: ${n > 0 ? 'ricarica' : 'fiches tolte'}`);
+    log(r, `${to.name}: ${n > 0 ? 'ricarica di' : 'tolte'} ${eur(Math.abs(n))}`, [to.id, me.id], `${to.name}: ${n > 0 ? 'ricarica' : 'fiches tolte'}`);
   },
   undo(r, me) {
     const s = r.undo[r.undo.length - 1];
     if (!s) fail('Niente da annullare');
     if (r.host !== me.id && s.by !== me.id) fail("Può annullare solo l'host o chi ha fatto l'ultima mossa");
     r.undo.pop(); r.carry = s.carry;
-    for (const [id, stack, bet, bought] of s.p) Object.assign(r.players.find(p => p.id === id), { stack, bet, bought });
+    for (const [id, stack, bet, bought, pend] of s.p) Object.assign(r.players.find(p => p.id === id), { stack, bet, bought, pend });
     log(r, `${me.name} annulla: ${s.label}`);
   },
   hide(r, me, b) {
@@ -190,24 +219,26 @@ const actions = {
   leave(r, me, b, room) {
     const p = b.to ? find(r, b.to) : me;
     if (p !== me) hostOnly(r, me);
-    p.left = true; log(r, `${p.name} lascia il tavolo`);
+    p.left = true; p.pend = 0; log(r, `${p.name} lascia il tavolo`);
     if (r.host === p.id) pickHost(r, room);
     room.drop(p.id);
   },
   end(r, me) {
     hostOnly(r, me);
     if (potOf(r)) fail('Prima assegna il piatto');
+    for (const p of r.players) p.pend = 0;
     r.ended = true; log(r, 'Partita chiusa');
   },
   reopen(r, me) { hostOnly(r, me); r.ended = false; log(r, 'Partita riaperta'); },
   restart(r, me) {
     hostOnly(r, me);
     r.players = r.players.filter(p => !p.left);
-    for (const p of r.players) Object.assign(p, { stack: r.set.start, bought: r.set.start, bet: 0 });
-    r.carry = 0; r.undo = []; r.ended = false; log(r, `Nuova partita: ${r.set.start} a testa`);
+    for (const p of r.players) Object.assign(p, { stack: r.set.start, bought: r.set.start, bet: 0, pend: 0 });
+    r.carry = 0; r.undo = []; r.ended = false; log(r, `Nuova partita: ${eur(r.set.start)} a testa`);
   }
 };
 const find = (r, id) => r.players.find(p => p.id === id && !p.left) || fail('Giocatore non trovato');
+const budget = (p, n, verb) => { if (n > p.stack) fail(`Fuori budget: vuoi ${verb} ${eur(n)}, hai ${eur(p.stack)}`); };
 const hostOnly = (r, me) => { if (r.host !== me.id) fail("Può farlo solo l'host"); };
 const potRight = (r, me) => { if (r.set.pot === 'host') hostOnly(r, me); };
 const whenEnded = new Set(['reopen', 'restart', 'leave', 'host', 'claimHost']);
@@ -219,7 +250,7 @@ export class Room extends DurableObject {
     super(ctx, env);
     // Il "ping" dei telefoni riceve risposta senza risvegliare la stanza: non consuma la quota gratuita di durata.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
-    ctx.blockConcurrencyWhile(async () => { this.r = await ctx.storage.get('room'); });
+    ctx.blockConcurrencyWhile(async () => { this.r = migrate(await ctx.storage.get('room')); });
   }
 
   // Un telefono bloccato puo' lasciare aperta una connessione morta: contano solo i ping recenti.
@@ -227,6 +258,11 @@ export class Room extends DurableObject {
     return this.ctx.getWebSockets(pid).some(ws => ws.readyState === 1 &&
       Date.now() - (this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? ws.deserializeAttachment().t) < 70000);
   }
+  // Importo che il giocatore sta scrivendo: vive solo nella connessione, non viene salvato.
+  draft(pid) {
+    return this.online(pid) ? Math.max(0, ...this.ctx.getWebSockets(pid).map(ws => ws.deserializeAttachment().draft || 0)) : 0;
+  }
+  setDraft(pid, n) { for (const ws of this.ctx.getWebSockets(pid)) ws.serializeAttachment({ ...ws.deserializeAttachment(), draft: n }); }
   push() {
     const r = this.r;
     this.ctx.storage.put('room', r);
@@ -245,7 +281,7 @@ export class Room extends DurableObject {
 
   async fetch(req) {
     const url = new URL(req.url);
-    if (url.pathname === '/api/ws') return this.connect(url.searchParams.get('token'));
+    if (url.pathname === '/api/ws') return this.connect(url.searchParams.get('token'), url.searchParams.get('v'));
     try {
       const b = await req.json();
       return json(this[{ '/api/create': 'create', '/api/join': 'join', '/api/act': 'act' }[url.pathname]](b));
@@ -254,10 +290,11 @@ export class Room extends DurableObject {
       console.error(e); return json({ error: 'Errore del server' }, 500);
     }
   }
-  connect(token) {
+  connect(token, v) {
     const { 0: client, 1: ws } = new WebSocketPair();
     const r = this.r, p = r && token ? r.players.find(x => x.token === token && !x.left) : null;
-    if (!r || (token && !p)) { ws.accept(); ws.send('{"gone":true}'); ws.close(1000); }
+    if (Number(v) !== V) { ws.accept(); ws.send('{"gone":true,"old":true}'); ws.close(1000); }
+    else if (!r || (token && !p)) { ws.accept(); ws.send('{"gone":true}'); ws.close(1000); }
     else {
       this.ctx.acceptWebSocket(ws, p ? [p.id] : []);
       ws.serializeAttachment({ pid: p ? p.id : null, t: Date.now() });
@@ -269,7 +306,7 @@ export class Room extends DurableObject {
   create(b) {
     if (this.r) return { taken: true };
     const name = cleanName(b.name), set = cleanSettings(b.set || {});
-    const r = { code: b.code, set, players: [], carry: 0, log: [], undo: [], seq: 0, ended: false, hostSeen: Date.now() };
+    const r = { code: b.code, set, players: [], carry: 0, log: [], undo: [], seq: 0, v: V, ended: false, hostSeen: Date.now() };
     const p = newPlayer(r, name); r.host = p.id;
     log(r, `${name} apre la stanza`);
     this.r = r; this.push();
@@ -306,7 +343,12 @@ export class Room extends DurableObject {
     return { ok: true };
   }
 
-  webSocketMessage() {}
+  webSocketMessage(ws, m) {
+    let n; try { n = JSON.parse(m).draft; } catch { return; }
+    const a = ws.deserializeAttachment();
+    if (!this.r || !a.pid || !Number.isSafeInteger(n) || n < 0 || n > MAX || n === (a.draft || 0)) return;
+    ws.serializeAttachment({ ...a, draft: n }); this.send();
+  }
   webSocketClose(ws) {
     try { ws.close(); } catch { /* gia' chiuso */ }
     if (!this.r) return;
@@ -337,6 +379,8 @@ export default {
     let b;
     try { const t = await req.text(); if (t.length < 10000) b = JSON.parse(t); } catch { /* sotto */ }
     if (!b || typeof b !== 'object') return json({ error: 'Richiesta non valida' }, 400);
+    // Una pagina rimasta aperta da prima dell'aggiornamento manderebbe importi in unita' sbagliate.
+    if (b.v !== V) return json({ error: "L'app è stata aggiornata: ricarica la pagina", old: true }, 400);
     const send = code => room(code).fetch(new Request(url, { method: 'POST', body: JSON.stringify({ ...b, code }) }));
     if (url.pathname !== '/api/create') {
       const code = String(b.code || '').toUpperCase().trim();
