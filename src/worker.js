@@ -1,10 +1,12 @@
-// Fiches su Cloudflare Workers. Ogni stanza e' un Durable Object: un piccolo server con memoria permanente.
+// ArCoChips su Cloudflare Workers. Ogni stanza e' un Durable Object: un piccolo server con memoria permanente.
 // E' l'unica autorita' sui conteggi: i telefoni mandano solo richieste.
 import { DurableObject } from 'cloudflare:workers';
 
 const MAX = 1e9;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const V = 2; // versione dei dati: dalla 2 tutti gli importi sono in centesimi interi
+// Impronta SHA-256 della chiave del pannello /gestione. La chiave (192 bit casuali) non e' nel codice e da qui non si ricava.
+const ADMIN_HASH = '92e29fca61a4ee4a3aa5880c4a9e20396eb0cebf7da873e1d2e3a2b0689a10cc';
 const WEEK = 7 * 864e5;
 
 class Err extends Error {}
@@ -274,8 +276,16 @@ export class Room extends DurableObject {
     return this.online(pid) ? Math.max(0, ...this.ctx.getWebSockets(pid).map(ws => ws.deserializeAttachment().draft || 0)) : 0;
   }
   setDraft(pid, n) { for (const ws of this.ctx.getWebSockets(pid)) ws.serializeAttachment({ ...ws.deserializeAttachment(), draft: n }); }
+  // Iscrive la stanza nel registro usato dal pannello di gestione (una volta sola).
+  register() {
+    if (this.r.reg) return;
+    this.r.reg = true;
+    this.ctx.storage.put('room', this.r);
+    this.ctx.waitUntil(this.env.INDEX.get(this.env.INDEX.idFromName('index')).add(this.r.code));
+  }
   push() {
     const r = this.r;
+    this.register();
     this.ctx.storage.put('room', r);
     if (Date.now() - (r.alarm || 0) > 36e5) { r.alarm = Date.now(); this.ctx.storage.put('room', r); this.ctx.storage.setAlarm(Date.now() + WEEK); }
     this.send();
@@ -307,6 +317,7 @@ export class Room extends DurableObject {
     if (Number(v) !== V) { ws.accept(); ws.send('{"gone":true,"old":true}'); ws.close(1000); }
     else if (!r || (token && !p)) { ws.accept(); ws.send('{"gone":true}'); ws.close(1000); }
     else {
+      this.register();
       this.ctx.acceptWebSocket(ws, p ? [p.id] : []);
       ws.serializeAttachment({ pid: p ? p.id : null, t: Date.now() });
       this.send();
@@ -317,7 +328,7 @@ export class Room extends DurableObject {
   create(b) {
     if (this.r) return { taken: true };
     const name = cleanName(b.name), set = cleanSettings(b.set || {});
-    const r = { code: b.code, set, players: [], carry: 0, log: [], undo: [], seq: 0, v: V, ended: false, hostSeen: Date.now() };
+    const r = { code: b.code, set, players: [], carry: 0, log: [], undo: [], seq: 0, v: V, ended: false, hostSeen: Date.now(), created: Date.now(), reg: true };
     const p = newPlayer(r, name); r.host = p.id;
     log(r, 'other', [p.id], `${name} apre la stanza`);
     this.r = r; this.push();
@@ -379,25 +390,93 @@ export class Room extends DurableObject {
   // Dopo 7 giorni senza attivita' la stanza si cancella.
   async alarm() {
     if (this.ctx.getWebSockets().length) return this.ctx.storage.setAlarm(Date.now() + WEEK);
-    this.r = undefined;
-    await this.ctx.storage.deleteAll();
+    await this.wipe();
   }
+
+  // ---------- chiamate dal pannello di gestione ----------
+  // Gli stack nascosti restano nascosti anche qui: chi gestisce puo' essere al tavolo.
+  info() {
+    const r = this.r;
+    if (!r) return null;
+    return {
+      code: r.code, host: r.host, ended: r.ended, pot: potOf(r), seats: r.set.seats || 20,
+      created: r.created || r.log[0]?.t || null, last: r.log.at(-1)?.t || null,
+      players: r.players.filter(p => !p.left).map(p => ({ id: p.id, name: p.name, online: this.online(p.id), pend: p.pend, stack: isHidden(r, p) ? null : p.stack }))
+    };
+  }
+  setHost(id) {
+    const r = this.r, p = r?.players.find(x => x.id === id && !x.left);
+    if (!p) return false;
+    r.host = p.id; r.hostSeen = Date.now();
+    log(r, 'other', [p.id], `Il gestore nomina ${p.name} nuovo host`);
+    this.push();
+    return true;
+  }
+  async wipe() {
+    const code = this.r?.code;
+    this.r = undefined;
+    for (const ws of this.ctx.getWebSockets()) try { ws.send('{"gone":true}'); ws.close(1000); } catch { /* gia' chiuso */ }
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    if (code) await this.env.INDEX.get(this.env.INDEX.idFromName('index')).remove(code);
+  }
+}
+
+// ---------- registro dei tavoli: uno solo per tutta l'app ----------
+export class Index extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    ctx.blockConcurrencyWhile(async () => { this.d = await ctx.storage.get('index') || { codes: [], open: true, max: 100 }; });
+  }
+  save() { this.ctx.storage.put('index', this.d); }
+  // Prenota un posto prima di creare: due richieste insieme non possono superare il limite.
+  reserve(code) {
+    if (!this.d.open) return 'La creazione di nuovi tavoli è sospesa';
+    if (this.d.codes.length >= this.d.max) return `Raggiunto il numero massimo di tavoli (${this.d.max})`;
+    this.add(code); return null;
+  }
+  add(code) { if (!this.d.codes.includes(code)) { this.d.codes.push(code); this.save(); } }
+  remove(code) { this.d.codes = this.d.codes.filter(c => c !== code); this.save(); }
+  get() { return this.d; }
+  set(open, max) { this.d.open = open; this.d.max = max; this.save(); }
+}
+
+async function isAdmin(req) {
+  const key = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
+  if (!key || key.length > 100) return false;
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)));
+  return [...h].map(b => b.toString(16).padStart(2, '0')).join('') === ADMIN_HASH;
+}
+async function admin(b, room, index) {
+  const code = String(b.code || '');
+  if (b.op !== 'list' && b.op !== 'set' && !/^[A-Z]{4}$/.test(code)) return json({ error: 'Codice non valido' }, 400);
+  if (b.op === 'set') {
+    if (typeof b.open !== 'boolean' || !Number.isInteger(b.max) || b.max < 1 || b.max > 300) return json({ error: 'I tavoli vanno da 1 a 300' }, 400);
+    await index.set(b.open, b.max);
+  } else if (b.op === 'delete') await room(code).wipe();
+  else if (b.op === 'host') { if (!await room(code).setHost(String(b.to))) return json({ error: 'Giocatore non trovato' }, 400); }
+  else if (b.op !== 'list') return json({ error: 'Azione sconosciuta' }, 400);
+  const d = await index.get(), all = await Promise.all(d.codes.map(async c => [c, await room(c).info()]));
+  for (const [c, i] of all) if (!i) await index.remove(c);
+  return json({ open: d.open, max: d.max, rooms: all.map(x => x[1]).filter(Boolean) });
 }
 
 // ---------- ingresso: smista le richieste alla stanza giusta ----------
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), room = code => env.ROOM.get(env.ROOM.idFromName(code));
+    const index = env.INDEX.get(env.INDEX.idFromName('index'));
     const valid = c => /^[A-Z]{4}$/.test(c);
     if (url.pathname === '/api/ws') {
       const code = (url.searchParams.get('code') || '').toUpperCase();
       if (req.headers.get('Upgrade') !== 'websocket' || !valid(code)) return json({ error: 'Richiesta non valida' }, 400);
       return room(code).fetch(req);
     }
-    if (req.method !== 'POST' || !['/api/create', '/api/join', '/api/act', '/api/log'].includes(url.pathname)) return json({ error: 'Non trovato' }, 404);
+    if (req.method !== 'POST' || !['/api/create', '/api/join', '/api/act', '/api/log', '/api/admin'].includes(url.pathname)) return json({ error: 'Non trovato' }, 404);
     let b;
     try { const t = await req.text(); if (t.length < 10000) b = JSON.parse(t); } catch { /* sotto */ }
     if (!b || typeof b !== 'object') return json({ error: 'Richiesta non valida' }, 400);
+    if (url.pathname === '/api/admin') return await isAdmin(req) ? admin(b, room, index) : json({ error: 'Accesso non consentito' }, 403);
     // Una pagina rimasta aperta da prima dell'aggiornamento manderebbe importi in unita' sbagliate.
     if (b.v !== V) return json({ error: "L'app è stata aggiornata: ricarica la pagina", old: true }, 400);
     const send = code => room(code).fetch(new Request(url, { method: 'POST', body: JSON.stringify({ ...b, code }) }));
@@ -407,7 +486,11 @@ export default {
     }
     for (let i = 0; i < 8; i++) {
       const code = [...crypto.getRandomValues(new Uint8Array(4))].map(n => LETTERS[n % LETTERS.length]).join('');
+      if (await room(code).info()) continue; // codice gia' in uso
+      const no = await index.reserve(code);
+      if (no) return json({ error: no }, 400);
       const res = await send(code), o = await res.json();
+      if (!res.ok) await index.remove(code);
       if (!o.taken) return json(o, res.status);
     }
     return json({ error: 'Riprova tra poco' }, 503);

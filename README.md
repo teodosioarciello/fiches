@@ -1,4 +1,4 @@
-# Fiches
+# ArCoChips
 
 Fiches virtuali per giocare in presenza, senza legami con un gioco specifico.
 
@@ -16,6 +16,14 @@ Ogni push sul ramo principale aggiorna l'app. Le partite in corso restano salvat
 ## Prova sul proprio computer
 
 Con Node.js 22 o successivo: `npm install`, poi `npm run dev`. Per giocare dai telefoni sulla stessa rete apri l'app usando l'IP del computer e la porta 8787, non `localhost`: il QR riporta l'indirizzo che stai usando.
+
+## Gestione dei tavoli
+
+La pagina `/gestione` elenca i tavoli, cambia host, elimina tavoli e limita la creazione di nuovi. Senza chiave non mostra nulla. La chiave sta dopo il `#` nel link privato; nel codice c'è solo la sua impronta (`ADMIN_HASH` in `src/worker.js`).
+
+Per cambiarla: genera una chiave casuale lunga (`openssl rand -base64 24 | tr '+/' '-_'`), calcola l'impronta con `printf %s 'CHIAVE' | sha256sum`, sostituisci `ADMIN_HASH` e pubblica. Il vecchio link smette di funzionare. Non scrivere mai la chiave nel repository.
+
+Il Worker si chiama ancora `fiches`: rinominarlo cambierebbe l'indirizzo e perderebbe i tavoli aperti.
 
 ## Note
 

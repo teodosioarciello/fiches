@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Gestione ArCoChips</title>
+<style>
+:root{color-scheme:dark;--deep:#4a0d1c;--dark:#2c0610;--cream:#fff3dc;--soft:#e9bfb8;--gold:#ffc93c;--line:#ffffff24}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--deep);color:var(--cream);font:16px/1.4 ui-rounded,"SF Pro Rounded","Segoe UI",Roboto,system-ui,sans-serif;padding:max(18px,env(safe-area-inset-top)) 16px 40px}
+#box{max-width:900px;margin:auto}h1{font-size:34px;line-height:1.05;margin:0 0 4px}h2{font-size:22px;letter-spacing:.12em;margin:0}
+button,input{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:6px 14px;background:#ffffff14}
+button{font-weight:650;cursor:pointer}input{background:var(--dark);width:84px}.go{background:var(--gold);color:#2c0610}.danger{background:#fff3dc;color:#8a0f1f}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#tot{color:var(--soft);margin:0 0 16px}#set{background:var(--dark);border-radius:16px;padding:14px;margin-bottom:16px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:12px}
+article{border:1px solid var(--line);border-radius:16px;padding:14px;background:#0002}
+article p{margin:4px 0 10px;color:var(--soft);font-size:15px}.pot{margin-left:auto;font-weight:800;font-size:20px}
+ul{list-style:none;margin:0 0 12px;padding:0}li{display:flex;gap:9px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+li i{flex:none;width:9px;height:9px;border-radius:50%;background:#ffffff35}li .on{background:var(--gold)}li b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li button{min-height:36px;padding:3px 10px;font-size:14px}li span{font-variant-numeric:tabular-nums}
+#msg{min-height:24px;color:var(--gold);font-weight:650;margin:10px 0}
+</style>
+</head>
+<body>
+<div id="box">
+  <h1>Gestione tavoli</h1>
+  <p id="tot"></p>
+  <div id="ui" hidden>
+    <div id="set" class="row"><button id="open"></button><label for="max">Massimo tavoli</label><input id="max" inputmode="numeric" autocomplete="off"><button id="saveMax">Salva</button><button id="reload" class="go">Aggiorna</button></div>
+    <div id="list"></div>
+  </div>
+  <p id="msg" role="status"></p>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const eur = c => (c / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, useGrouping: 'always' }) + ' €';
+const when = t => t ? new Date(t).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'n.d.';
+// La chiave e' dopo il #: il browser non la invia con l'indirizzo, la manda solo questo script.
+const key = () => location.hash.slice(1);
+let D = null, sure = '', timer;
+async function call(op, more = {}) {
+  if (!key()) { $('tot').textContent = 'Pagina riservata: apri il link completo.'; $('ui').hidden = true; return false; }
+  try {
+    const r = await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key() }, body: JSON.stringify({ op, ...more }) });
+    const j = await r.json();
+    if (r.status === 403) { $('ui').hidden = true; $('tot').textContent = j.error; return false; }
+    if (!r.ok) { $('msg').textContent = j.error; return false; }
+    D = j; $('msg').textContent = ''; draw(); return true;
+  } catch { $('msg').textContent = 'Connessione assente: riprova'; return false; }
+}
+function draw() {
+  const rs = D.rooms.sort((a, b) => b.last - a.last), on = rs.reduce((n, r) => n + r.players.filter(p => p.online).length, 0);
+  $('ui').hidden = false;
+  $('tot').textContent = `${rs.length} tavoli su ${D.max}, ${on} giocatori collegati`;
+  $('open').textContent = D.open ? 'Blocca nuovi tavoli' : 'Riapri ai nuovi tavoli'; $('open').className = D.open ? '' : 'go';
+  if (document.activeElement !== $('max')) $('max').value = D.max;
+  $('list').innerHTML = rs.map(r => `<article><div class="row"><h2>${r.code}</h2><span class="pot">${eur(r.pot)}</span></div>
+    <p>${r.ended ? 'Partita chiusa. ' : ''}${r.players.length} giocatori su ${r.seats}. Aperto ${when(r.created)}, ultima mossa ${when(r.last)}</p>
+    <ul>${r.players.map(p => `<li><i class="${p.online ? 'on' : ''}" role="img" aria-label="${p.online ? 'collegato' : 'scollegato'}"></i><b>${esc(p.name)}</b><span>${p.stack === null ? 'nascosto' : eur(p.stack)}</span>${p.id === r.host ? '<button disabled>Host</button>' : `<button data-host="${p.id}" data-c="${r.code}">Fai host</button>`}</li>`).join('')}</ul>
+    <button data-del="${r.code}" class="${sure === r.code ? 'danger' : ''}">${sure === r.code ? 'Conferma: la partita va persa' : 'Elimina tavolo'}</button></article>`).join('') || '<p>Nessun tavolo aperto.</p>';
+}
+$('list').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.host) { if (await call('host', { code: b.dataset.c, to: b.dataset.host })) $('msg').textContent = 'Host cambiato'; }
+  else if (b.dataset.del) {
+    const c = b.dataset.del;
+    if (sure !== c) { sure = c; draw(); clearTimeout(timer); timer = setTimeout(() => { sure = ''; draw(); }, 5000); return; }
+    sure = ''; clearTimeout(timer); if (await call('delete', { code: c })) $('msg').textContent = `Tavolo ${c} eliminato`;
+  }
+};
+$('open').onclick = () => call('set', { open: !D.open, max: D.max });
+$('saveMax').onclick = async () => { if (await call('set', { open: D.open, max: Number($('max').value) })) $('msg').textContent = 'Limite salvato'; };
+$('reload').onclick = () => call('list');
+addEventListener('hashchange', () => call('list'));
+// Ogni lettura costa una richiesta per tavolo: con molti tavoli si aggiorna solo a mano, per non consumare la quota gratuita.
+setInterval(() => { if (!document.hidden && D && !sure && D.rooms.length <= 30) call('list'); }, 60000);
+call('list');
+}
+</script>
+</body>
+</html>

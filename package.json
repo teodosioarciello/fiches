@@ -1,6 +1,6 @@
 {
-  "name": "fiches",
-  "version": "2.3.0",
+  "name": "arcochips",
+  "version": "2.4.0",
   "private": true,
   "type": "module",
   "description": "Fiches virtuali per giocare tra amici",
