@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#4a0d1c">
+<title>Fiches</title>
+<style>
+:root{color-scheme:dark;--felt:#6d1529;--deep:#4a0d1c;--dark:#2c0610;--cream:#fff3dc;--soft:#e9bfb8;--gold:#ffc93c;--line:#ffffff24}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--cream);font:16px/1.4 ui-rounded,"SF Pro Rounded","Segoe UI",Roboto,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,input,select{font:inherit;color:inherit}
+button{min-height:46px;padding:8px 16px;border:1px solid var(--line);border-radius:12px;background:#ffffff14;font-weight:650;cursor:pointer}
+button:disabled{opacity:.38;cursor:default}
+.go{background:var(--gold);color:#2c0610;border-color:transparent}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,select{width:100%;min-height:48px;padding:8px 12px;border:1px solid #ffffff40;border-radius:12px;background:var(--dark)}
+label{display:block;margin:14px 0 5px;color:var(--soft);font-size:15px}
+h1,h2{line-height:1.05;margin:0}
+[hidden]{display:none!important}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+/* fiches */
+.chip{--c:#c22;display:grid;place-items:center;flex:none;width:58px;height:58px;min-height:0;padding:0;border-radius:50%;border:0;color:#222;font-weight:800;font-size:15px;
+background:radial-gradient(circle,#fff8ea 0 45%,var(--c) 46% 54%,transparent 55%),repeating-conic-gradient(from -15deg,#fff8ea 0 30deg,var(--c) 30deg 60deg);box-shadow:0 3px 0 #0006,inset 0 0 0 2px #0003}
+.chip:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 #0006}
+.pile{position:relative;width:52px}
+.pile i{position:absolute;left:0;width:52px;height:20px;border-radius:50%/50%;background:repeating-linear-gradient(90deg,var(--c) 0 9px,#fff8ea 9px 14px);box-shadow:0 2px 0 #0007,inset 0 0 0 1px #0004}
+.pile i:last-child{background:radial-gradient(ellipse,#fff8ea 0 38%,var(--c) 40%)}
+/* ingresso */
+#home{max-width:440px;margin:auto;padding:max(28px,env(safe-area-inset-top)) 20px 32px}
+#home h1{font-size:52px;margin:18px 0 6px}
+#home .fan{display:flex;height:84px;align-items:end}
+#home .fan .chip{width:84px;height:84px;font-size:22px;margin-right:-22px}
+#home section{margin-top:26px;padding-top:4px;border-top:1px solid var(--line)}
+#home section button{width:100%;margin-top:14px}
+#joinCode{text-transform:uppercase;letter-spacing:.2em;font-weight:800}
+/* tavolo */
+#game{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+header{display:flex;gap:8px;align-items:center;padding:max(8px,env(safe-area-inset-top)) 12px 8px}
+header button{min-width:46px}
+#code{letter-spacing:.14em;font-weight:800}
+#net{flex:1;font-size:14px;color:var(--gold)}
+main{overflow-y:auto;padding:0 12px 14px}
+#felt{background:radial-gradient(ellipse at 50% 35%,#8d2038,var(--felt) 70%);border:7px solid var(--dark);border-radius:90px;text-align:center;padding:14px 26px 18px;max-width:760px;margin:auto}
+#piles{height:84px;display:flex;justify-content:center;align-items:end;gap:7px}
+#pot{font-size:clamp(46px,14vw,76px);font-weight:850;line-height:1;font-variant-numeric:tabular-nums}
+#potSub{color:var(--soft);min-height:22px;font-size:15px}
+#potBtns{display:flex;gap:8px;justify-content:center;margin-top:8px}
+#players{list-style:none;margin:12px auto 0;padding:0;max-width:760px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 24px}
+#players button{width:100%;display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;gap:10px;align-items:center;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left;min-height:54px;padding:6px 2px;opacity:1}
+#players .dot{width:10px;height:10px;border-radius:50%;background:#ffffff30}#players .on{background:var(--gold)}
+#players b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#players small{color:var(--soft);font-weight:500;font-size:14px}
+.num{font-variant-numeric:tabular-nums;font-weight:800;font-size:19px}
+.bet{background:var(--cream);color:#2c0610;border-radius:20px;padding:1px 11px;font-size:16px}
+#last{max-width:760px;margin:12px auto 0;color:var(--soft);font-size:15px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+#dock{background:var(--dark);padding:10px 12px max(12px,env(safe-area-inset-bottom))}
+#dock>div{max-width:760px;margin:auto}
+#mine{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#mine .num{font-size:30px;line-height:1.1}#mine small{color:var(--soft);display:block;font-size:14px}
+#chips{display:flex;justify-content:space-between;gap:5px;margin:10px auto!important;max-width:460px!important}
+#chips .chip{width:min(58px,14.2vw);height:min(58px,14.2vw)}
+#amount{flex:0 1 86px;padding:8px 4px;text-align:center;font-weight:800}#clearBtn{flex:0 0 46px;padding:0}#betBtn,#callBtn{flex:1 1 auto;padding:8px 6px;white-space:nowrap}
+/* finestre */
+dialog{width:min(480px,100vw);max-width:100vw;max-height:92dvh;margin:auto auto 0;border:0;border-radius:22px 22px 0 0;background:var(--deep);color:var(--cream);padding:20px 18px max(20px,env(safe-area-inset-bottom));overflow-y:auto}
+@media(min-width:700px){dialog{margin:auto;border-radius:22px}}
+dialog::backdrop{background:#000a}
+dialog h2{font-size:25px;margin-bottom:6px}dialog p{margin:6px 0;color:var(--soft)}
+dialog .foot{margin-top:18px}
+.list button{width:100%;margin-top:8px;text-align:left}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
+.pick button[aria-pressed=true]{background:var(--gold);color:#2c0610}
+#qr{background:#fff;border-radius:14px;padding:12px;width:230px;margin:12px auto}#qr svg{display:block;width:100%;height:auto}
+.sum{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:9px 0;border-bottom:1px solid var(--line)}
+#toast{position:fixed;left:16px;right:16px;top:max(14px,env(safe-area-inset-top));margin:auto;max-width:440px;background:var(--cream);color:#2c0610;font-weight:650;padding:12px 16px;border-radius:12px;z-index:9}
+/* vista tavolo */
+.watch #dock{display:none}
+@media(min-width:700px){.watch #pot{font-size:min(20vw,190px)}.watch #felt,.watch #players{max-width:1100px}.watch .num{font-size:28px}.watch #players b{font-size:22px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="home" hidden>
+  <div class="fan" aria-hidden="true"><span class="chip" style="--c:#c9252d">5</span><span class="chip" style="--c:#1f5fbf">10</span><span class="chip" style="--c:#1d8a55">25</span><span class="chip" style="--c:#222">100</span></div>
+  <h1>Fiches</h1>
+  <label for="name">Il tuo nome</label><input id="name" maxlength="16" autocomplete="nickname">
+  <section>
+    <label for="joinCode">Codice della stanza</label><input id="joinCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <div class="row"><button class="go" id="joinBtn">Entra</button><button id="watchBtn">Solo tavolo</button></div>
+  </section>
+  <section>
+    <label for="start">Fiches iniziali a testa</label><input id="start" type="number" inputmode="numeric" min="0" value="1000">
+    <button id="createBtn">Crea una stanza</button>
+  </section>
+</div>
+
+<div id="game" hidden>
+  <header><button id="code" aria-label="Invita giocatori"></button><span id="net" role="status"></span><button id="logBtn">Mosse</button><button id="menuBtn">Menu</button></header>
+  <main>
+    <div id="felt"><div id="piles" aria-hidden="true"></div><div id="pot">0</div><div id="potSub"></div>
+      <div id="potBtns"><button class="go" id="awardBtn">Assegna</button><button id="takeBtn">Preleva</button></div></div>
+    <ul id="players"></ul>
+    <div id="last"><span id="lastTxt"></span><button id="undoBtn">Annulla</button></div>
+  </main>
+  <div id="dock"><div id="mine"><div><small id="myLabel"></small><span class="num" id="myStack"></span></div><button id="hideBtn"></button></div>
+    <div id="chips"></div>
+    <div class="row"><button id="clearBtn" aria-label="Azzera importo">✕</button><input id="amount" type="number" inputmode="numeric" min="0" placeholder="0" aria-label="Importo da puntare"><button id="callBtn"></button><button class="go" id="betBtn">Punta</button></div></div>
+</div>
+<dialog id="dlg"></dialog><div id="toast" role="alert" hidden></div>
+<script src="qrcode.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const fmt = n => n.toLocaleString('it-IT', { useGrouping: 'always' });
+const COL = ['#c9252d', '#1f5fbf', '#1d8a55', '#222', '#7a35b0', '#d97a00'];
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+let S = null, es = null, sess = null, busy = false, toastT;
+
+function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 3500); }
+async function post(path, body) {
+  if (busy) return null;
+  busy = true;
+  try {
+    const r = await fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!r.ok) { toast(j.error); return null; }
+    return j;
+  } catch { toast('Connessione assente: controlla le mosse prima di riprovare'); return null; }
+  finally { busy = false; }
+}
+const act = (type, more = {}) => post('act', { ...sess, type, ...more });
+const me = () => S.players.find(p => p.id === S.me);
+const isHost = () => S.me && S.host === S.me;
+const pname = id => S.players.find(p => p.id === id)?.name ?? '';
+
+// ---------- collegamento ----------
+let heard = 0;
+function connect() {
+  const old = es; es = null; old?.close();
+  const c = sess, ws = es = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/ws?' + new URLSearchParams(c.token ? c : { code: c.code }));
+  heard = Date.now();
+  ws.onmessage = e => {
+    if (ws !== es) return;
+    heard = Date.now();
+    if (e.data === 'pong') return;
+    const d = JSON.parse(e.data);
+    if (d.gone) { toast('Non sei più in questa stanza'); return goHome(); }
+    S = d; $('net').textContent = ''; render();
+  };
+  ws.onclose = () => { if (ws !== es) return; $('net').textContent = 'Riconnessione…'; setTimeout(() => ws === es && connect(), 1500); };
+}
+// Se il server tace da troppo la connessione e' morta: se ne apre un'altra.
+setInterval(() => { if (!sess || document.hidden) return; if (Date.now() - heard > 45000) connect(); else if (es?.readyState === 1) es.send('ping'); }, 20000);
+function enter(s) {
+  sess = s; S = null; store.set('fiches.last', JSON.stringify(s));
+  if (s.token) store.set('fiches.' + s.code, s.token);
+  history.replaceState(null, '', '/?stanza=' + s.code); $('home').hidden = true; connect();
+}
+function goHome() { const w = es; es = null; w?.close(); sess = null; S = null; store.set('fiches.last', null); $('dlg').close(); $('game').hidden = true; $('home').hidden = false; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && sess) connect(); });
+
+// ---------- disegno ----------
+function piles(n) {
+  const ch = S.set.chips, out = [];
+  for (let i = ch.length - 1; i >= 0; i--) { const k = Math.floor(n / ch[i]); n -= k * ch[i]; if (k) out.push([i, Math.min(k, 9)]); }
+  return out.map(([i, k]) => `<div class="pile" style="--c:${COL[i]};height:${20 + (k - 1) * 8}px">${Array.from({ length: k }, (_, j) => `<i style="bottom:${j * 8}px"></i>`).join('')}</div>`).join('');
+}
+function render() {
+  const m = me(), host = isHost(), canPot = m && (host || S.set.pot === 'all') && !S.ended;
+  $('game').hidden = false; document.body.classList.toggle('watch', !m);
+  $('code').textContent = S.code;
+  $('pot').textContent = fmt(S.pot); $('piles').innerHTML = piles(S.pot);
+  $('potSub').textContent = S.ended ? 'Partita chiusa' : S.layers.length > 1 ? S.layers.map((l, i) => (i ? 'laterale ' : 'principale ') + fmt(l.amount)).join(' · ') : 'nel piatto';
+  $('potBtns').hidden = !canPot; $('awardBtn').disabled = $('takeBtn').disabled = !S.pot;
+  $('players').innerHTML = S.players.filter(p => !p.left).map(p => `<li><button data-p="${p.id}" ${m && !S.ended ? '' : 'disabled'}><span class="dot ${p.online ? 'on' : ''}"></span><span><b>${esc(p.name)}${p.id === S.me ? ' (tu)' : ''}</b><small>${[p.id === S.host && 'host', p.allIn && 'all-in', !p.online && 'scollegato', p.id === S.me && p.hidden && 'nascosto agli altri'].filter(Boolean).join(', ')}</small></span><span>${p.bet ? `<span class="num bet">${fmt(p.bet)}</span>` : ''}</span><span class="num">${p.stack === null ? '•••' : fmt(p.stack)}</span></button></li>`).join('');
+  $('lastTxt').textContent = S.log.at(-1)?.txt ?? ''; $('undoBtn').hidden = !S.undo;
+  if (m) {
+    $('myLabel').textContent = S.ended ? 'Il tuo stack finale' : 'Il tuo stack'; $('myStack').textContent = fmt(m.stack);
+    $('hideBtn').disabled = S.set.vis !== 'free' || S.ended;
+    $('hideBtn').textContent = S.ended ? 'Stack scoperti' : S.set.vis === 'show' ? "Visibile (host)" : S.set.vis === 'hide' ? 'Nascosto (host)' : m.wantsHidden ? 'Mostra agli altri' : 'Nascondi agli altri';
+    if ($('chips').dataset.k !== String(S.set.chips)) {
+      $('chips').dataset.k = S.set.chips;
+      $('chips').innerHTML = S.set.chips.map((c, i) => `<button class="chip" style="--c:${COL[i]}${c > 999 ? ';font-size:12px' : ''}" data-c="${c}" aria-label="Aggiungi ${c}">${c >= 10000 ? c / 1000 + 'k' : c}</button>`).join('');
+    }
+    dock();
+  }
+  if (S.ended && !$('dlg').open && render.shown !== S.code) { render.shown = S.code; summary(); }
+  if (!S.ended) render.shown = null;
+}
+const amt = () => Math.max(0, Math.floor(Number($('amount').value) || 0));
+function dock() {
+  const m = me(), a = amt(), free = !S.ended, max = Math.max(0, ...S.players.map(p => p.bet)), need = Math.min(max - m.bet, m.stack);
+  for (const b of $('chips').children) b.disabled = !free || a + Number(b.dataset.c) > m.stack;
+  $('amount').disabled = !free;
+  $('betBtn').disabled = !free || !a || a > m.stack; $('betBtn').textContent = a && a === m.stack ? 'All-in' : 'Punta';
+  const call = need > 0; $('callBtn').textContent = call ? 'Pareggia ' + fmt(need) : 'Tutto'; $('callBtn').dataset.n = call ? need : '';
+  $('callBtn').disabled = !free || !m.stack;
+}
+async function bet(n) { if (await act('bet', { amount: n })) { $('amount').value = ''; navigator.vibrate?.(20); dock(); } }
+
+// ---------- finestre ----------
+function open(html) { const d = $('dlg'); d.innerHTML = html; d.onclick = e => { if (e.target === d || e.target.closest('[data-x]')) d.close(); }; if (!d.open) d.showModal(); d.scrollTop = 0; return d; }
+const foot = (ok, id = 'ok') => `<div class="row foot"><button data-x>Chiudi</button>${ok ? `<button class="go" id="${id}">${ok}</button>` : ''}</div>`;
+function ask(title, text, ok, fn) { open(`<h2>${esc(title)}</h2><p>${esc(text)}</p>${foot(ok)}`); $('ok').onclick = async () => { if (await fn()) $('dlg').close(); }; }
+function askAmount(title, text, ok, fn, opts = '') {
+  open(`<h2>${esc(title)}</h2><p>${esc(text)}</p>${opts}<label for="qty">Importo</label><input id="qty" type="number" inputmode="numeric" min="1">${foot(ok)}`);
+  $('ok').onclick = async () => { const n = Math.floor(Number($('qty').value)); if (!(n > 0)) return toast('Scrivi un importo'); if (await fn(n)) $('dlg').close(); };
+}
+function award() {
+  const ls = S.layers, pot = S.pot, wins = ls.map(l => l.who.length === 1 ? [l.who[0]] : []);
+  open(`<h2>Chi vince?</h2><p>Più nomi si dividono il piatto; le fiches indivisibili vanno ai primi scelti. Nessun nome: resta nel piatto.</p>` +
+    ls.map((l, i) => `<div>${ls.length > 1 ? (i ? 'Piatto laterale' : 'Piatto principale') : 'Piatto'}: <b class="num">${fmt(l.amount)}</b></div><div class="pick">${l.who.map(id => `<button data-l="${i}" data-w="${id}" aria-pressed="${wins[i].includes(id)}">${esc(pname(id))}</button>`).join('')}</div>`).join('') + foot('Assegna'));
+  for (const b of $('dlg').querySelectorAll('[data-w]')) b.onclick = () => { const w = wins[b.dataset.l], k = w.indexOf(b.dataset.w); k < 0 ? w.push(b.dataset.w) : w.splice(k, 1); b.setAttribute('aria-pressed', k < 0); };
+  $('ok').onclick = async () => { if (await act('award', { pot, wins })) $('dlg').close(); else if (S.pot !== pot) award(); };
+}
+function player(id) {
+  const p = S.players.find(x => x.id === id), self = id === S.me, host = isHost();
+  if (self && !host) return;
+  open(`<h2>${esc(p.name)}</h2><div class="list">${self ? '' : '<button data-a="give">Dai fiches dal tuo stack</button>'}${host ? '<button data-a="add">Ricarica dal banco</button><button data-a="sub">Togli fiches</button>' : ''}${host && !self ? `<button data-a="host">Passa il ruolo di host</button><button data-a="unlock">${p.claim ? 'Blocca di nuovo il posto' : 'Sblocca il posto (ha cambiato telefono)'}</button><button data-a="kick">Togli dal tavolo</button>` : ''}</div>${foot()}`);
+  const f = {
+    give: () => askAmount('Dai a ' + p.name, `Hai ${fmt(me().stack)} fiches.`, 'Dai', n => act('give', { to: id, amount: n })),
+    add: () => askAmount('Ricarica ' + p.name, 'Aggiunge fiches nuove, contate nel bilancio finale.', 'Ricarica', n => act('adjust', { to: id, amount: n })),
+    sub: () => askAmount('Togli a ' + p.name, 'Le fiches tornano al banco e il bilancio si aggiorna.', 'Togli', n => act('adjust', { to: id, amount: -n })),
+    host: () => ask('Passare il ruolo?', `${p.name} gestirà la stanza al posto tuo.`, 'Passa', () => act('host', { to: id })),
+    unlock: async () => { if (await act('unlock', { to: id })) { $('dlg').close(); toast(p.claim ? 'Posto bloccato' : `${p.name} può rientrare con lo stesso nome`); } },
+    kick: () => ask(`Togliere ${p.name}?`, 'Il suo stack resta nel bilancio finale. Le puntate già fatte restano nel piatto.', 'Togli', () => act('leave', { to: id }))
+  };
+  for (const b of $('dlg').querySelectorAll('[data-a]')) b.onclick = f[b.dataset.a];
+}
+function invite() {
+  const url = location.origin + '/?stanza=' + S.code, q = qrcode(0, 'M'); q.addData(url); q.make();
+  open(`<h2>Entra nella stanza ${S.code}</h2><div id="qr">${q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}</div><p style="text-align:center;overflow-wrap:anywhere">${esc(url)}</p>${foot()}`);
+}
+function settings() {
+  const s = S.set, opt = (v, cur, t) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`;
+  open(`<h2>Regole della stanza</h2><label for="sVis">Stack dei giocatori</label><select id="sVis">${opt('free', s.vis, 'Ognuno decide per sé')}${opt('show', s.vis, 'Visibili per tutti')}${opt('hide', s.vis, 'Nascosti per tutti')}</select>
+  <label for="sPot">Chi assegna il piatto</label><select id="sPot">${opt('host', s.pot, "Solo l'host")}${opt('all', s.pot, 'Chiunque')}</select>
+  <label for="sChips">Tagli delle fiches (massimo 6)</label><input id="sChips" value="${s.chips.join(' ')}">
+  <label for="sStart">Fiches iniziali (nuovi giocatori e nuove partite)</label><input id="sStart" type="number" inputmode="numeric" value="${s.start}">${foot('Salva')}`);
+  $('ok').onclick = async () => { if (await act('settings', { set: { vis: $('sVis').value, pot: $('sPot').value, chips: ($('sChips').value.match(/\d+/g) || []).map(Number), start: Number($('sStart').value) } })) $('dlg').close(); };
+}
+function summary() {
+  const ps = S.players.map(p => ({ ...p, net: p.stack - p.bought })).sort((a, b) => b.net - a.net);
+  open(`<h2>Bilancio finale</h2>${ps.map(p => `<div class="sum"><span><b>${esc(p.name)}</b><br><small>${fmt(p.stack)} su ${fmt(p.bought)} ricevute</small></span><span class="num">${p.net > 0 ? '+' : ''}${fmt(p.net)}</span></div>`).join('')}${foot()}`);
+}
+function menu() {
+  const h = isHost(), b = [];
+  b.push(['Invita con QR', invite]);
+  if (h && !S.ended) b.push(['Regole della stanza', settings], ['Chiudi partita e mostra bilancio', () => ask('Chiudere la partita?', 'Tutti gli stack diventano visibili. Potrai riaprirla.', 'Chiudi partita', () => act('end'))]);
+  if (S.ended) b.push(['Bilancio finale', summary]);
+  if (h && S.ended) b.push(['Riapri partita', async () => { if (await act('reopen')) $('dlg').close(); }]);
+  if (h) b.push(['Nuova partita', () => ask('Nuova partita?', `Tutti ripartono da ${fmt(S.set.start)} fiches. Piatto e stack attuali vanno persi.`, 'Ricomincia', () => act('restart'))]);
+  if (S.me && !h && S.hostAway) b.push(["L'host è scollegato: diventa host", async () => { if (await act('claimHost')) $('dlg').close(); }]);
+  b.push(S.me ? ['Lascia il tavolo', () => ask('Lasciare il tavolo?', 'Con lo stesso telefono e lo stesso codice ritrovi il tuo stack.', 'Lascia', async () => { const c = sess; if (await act('leave')) { if (sess === c) goHome(); return true; } })] : ['Esci dalla vista tavolo', goHome]);
+  open(`<h2>Stanza ${S.code}</h2><div class="list">${b.map((x, i) => `<button data-i="${i}">${x[0]}</button>`).join('')}</div>${foot()}`);
+  for (const e of $('dlg').querySelectorAll('[data-i]')) e.onclick = b[e.dataset.i][1];
+}
+
+// ---------- comandi ----------
+$('chips').onclick = e => { const c = e.target.closest('[data-c]'); if (c) { $('amount').value = amt() + Number(c.dataset.c); dock(); } };
+$('amount').oninput = () => S && dock();
+$('clearBtn').onclick = () => { $('amount').value = ''; dock(); };
+$('betBtn').onclick = () => bet(amt());
+$('callBtn').onclick = e => { const n = Number(e.currentTarget.dataset.n); if (n) bet(n); else { $('amount').value = me().stack; dock(); } };
+$('hideBtn').onclick = () => act('hide', { on: !me().wantsHidden });
+$('undoBtn').onclick = () => ask('Annullare?', `Si annulla: ${S.undo}.`, 'Annulla mossa', () => act('undo'));
+$('awardBtn').onclick = award;
+$('takeBtn').onclick = () => askAmount('Preleva dal piatto', `Nel piatto ci sono ${fmt(S.pot)} fiches. Il resto rimane lì.`, 'Preleva', n => act('take', { to: $('takeTo').value, amount: n }), `<label for="takeTo">Chi le prende</label><select id="takeTo">${S.players.filter(p => !p.left).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>`);
+$('players').onclick = e => { const b = e.target.closest('[data-p]'); if (b && !b.disabled) player(b.dataset.p); };
+$('code').onclick = invite; $('menuBtn').onclick = menu;
+$('logBtn').onclick = () => open(`<h2>Mosse</h2>${[...S.log].reverse().map(l => `<div class="sum"><span>${esc(l.txt)}</span><small>${new Date(l.t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</small></div>`).join('')}${foot()}`);
+const nameOk = () => { const n = $('name').value.trim(); if (!n) { toast('Scrivi il tuo nome'); $('name').focus(); return null; } store.set('fiches.name', n); return n; };
+$('createBtn').onclick = async () => { const name = nameOk(); if (!name) return; const r = await post('create', { name, set: { start: Number($('start').value) } }); if (r) enter(r); };
+$('joinBtn').onclick = async () => {
+  const code = $('joinCode').value.trim().toUpperCase(); if (code.length !== 4) return toast('Il codice ha 4 lettere');
+  const token = store.get('fiches.' + code), name = token ? $('name').value.trim() : nameOk(); if (!token && !name) return;
+  const r = await post('join', { code, name, token }); if (r) enter(r);
+};
+$('watchBtn').onclick = () => { const code = $('joinCode').value.trim().toUpperCase(); if (code.length !== 4) return toast('Il codice ha 4 lettere'); enter({ code }); };
+
+// ---------- avvio ----------
+$('name').value = store.get('fiches.name') || '';
+const want = (new URLSearchParams(location.search).get('stanza') || '').toUpperCase().slice(0, 4);
+let last = null; try { last = JSON.parse(store.get('fiches.last')); } catch {}
+if (want) $('joinCode').value = want;
+if (last && (!want || want === last.code)) enter(last); else $('home').hidden = false;
+}
+</script>
+</body>
+</html>

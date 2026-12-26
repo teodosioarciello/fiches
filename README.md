@@ -1,0 +1,26 @@
+# Fiches
+
+Fiches virtuali per giocare in presenza, senza legami con un gioco specifico.
+
+## Pubblicazione da GitHub con Cloudflare
+
+GitHub conserva il codice, Cloudflare Workers lo esegue. Basta il piano gratuito.
+
+1. Carica il contenuto di questa cartella nella radice di un repository GitHub (`wrangler.jsonc` deve stare in cima).
+2. Crea un account su dash.cloudflare.com e apri Workers & Pages.
+3. Crea un'applicazione importando il repository GitHub. Il nome del Worker deve essere `fiches`, il comando di deploy `npx wrangler deploy`, quello di build vuoto.
+4. Conferma: l'indirizzo finisce in `workers.dev`.
+
+Ogni push sul ramo principale aggiorna l'app. Le partite in corso restano salvate.
+
+## Prova sul proprio computer
+
+Con Node.js 22 o successivo: `npm install`, poi `npm run dev`. Per giocare dai telefoni sulla stessa rete apri l'app usando l'IP del computer e la porta 8787, non `localhost`: il QR riporta l'indirizzo che stai usando.
+
+## Note
+
+- Ogni stanza è un Durable Object con memoria permanente. Si cancella dopo circa 7 giorni di inattività.
+- Il server nasconde davvero gli stack: ai telefoni degli altri il numero non arriva. Chi segue tutte le puntate può comunque ricostruirlo.
+- Con un all-in inferiore alla puntata massima, il piatto si divide da solo in principale e laterali. L'app non sa chi ha passato la mano: chi assegna sceglie il vincitore.
+- "Preleva" azzera le puntate del giro e quindi anche la divisione in piatti laterali.
+- `public/qrcode.js` è qrcode-generator 1.4.4 di Kazuhiko Arase, licenza MIT.
