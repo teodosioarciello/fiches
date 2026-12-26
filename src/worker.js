@@ -25,7 +25,7 @@ function cleanName(v) {
   return n;
 }
 function cleanSettings(s, old = {}) {
-  const o = { start: 1000, chips: [10, 50, 100, 200, 500], vis: 'free', pot: 'host', take: 'all', ...old };
+  const o = { start: 1000, chips: [10, 50, 100, 200, 500], vis: 'free', pot: 'host', take: 'all', max: 'free', ...old };
   if (s.start !== undefined) o.start = int(s.start, 0);
   if (s.chips !== undefined) {
     if (!Array.isArray(s.chips)) fail('Tagli non validi');
@@ -34,6 +34,7 @@ function cleanSettings(s, old = {}) {
   }
   if (s.vis !== undefined) o.vis = ['free', 'show', 'hide'].includes(s.vis) ? s.vis : fail('Visibilità non valida');
   if (s.pot !== undefined) o.pot = ['host', 'all'].includes(s.pot) ? s.pot : fail('Permesso non valido');
+  if (s.max !== undefined) o.max = ['free', 'pot'].includes(s.max) ? s.max : fail('Limite non valido');
   if (s.take !== undefined) o.take = ['host', 'all'].includes(s.take) ? s.take : fail('Permesso non valido');
   return o;
 }
@@ -68,9 +69,15 @@ function layers(r) {
   });
 }
 
-function log(r, txt, who = [], pub = null) {
-  r.log.push({ id: ++r.seq, t: Date.now(), txt, who, pub });
-  if (r.log.length > 150) r.log.shift();
+// k: tipo di mossa, ps: giocatori coinvolti (servono ai filtri).
+// Se pub e' presente, chi non e' in who legge quel testo finche' uno stack in who e' nascosto.
+function log(r, k, ps, txt, who = [], pub = null) {
+  r.log.push({ id: ++r.seq, t: Date.now(), k, ps, txt, who, pub });
+  if (r.log.length > 600) r.log.shift();
+}
+function logView(r, pid, list) {
+  const hid = new Set(r.players.filter(p => isHidden(r, p)).map(p => p.id));
+  return list.map(l => ({ id: l.id, t: l.t, k: l.k, ps: l.ps, txt: l.pub && !l.who.includes(pid) && l.who.some(id => hid.has(id)) ? l.pub : l.txt }));
 }
 function snap(r, by, label) {
   r.undo.push({ by, label, carry: r.carry, p: r.players.map(p => [p.id, p.stack, p.bet, p.bought, p.pend]) });
@@ -85,7 +92,7 @@ function pickHost(r, room) {
   const c = r.players.filter(p => !p.left);
   const p = c.find(x => room.online(x.id)) || c[0];
   r.host = p ? p.id : null; r.hostSeen = Date.now();
-  if (p) log(r, `${p.name} è il nuovo host`);
+  if (p) log(r, 'other', [p.id], `${p.name} è il nuovo host`);
 }
 
 function view(r, pid, room) {
@@ -104,10 +111,7 @@ function view(r, pid, room) {
         stack: secret ? null : p.stack, bought: r.ended || p.id === pid ? p.bought : undefined
       };
     }),
-    log: r.log.slice(-60).map(l => ({
-      id: l.id, t: l.t,
-      txt: l.pub && !l.who.includes(pid) && l.who.some(id => hiddenIds.has(id)) ? l.pub : l.txt
-    }))
+seq: r.seq, log: logView(r, pid, r.log.slice(-1))
   };
 }
 // Ogni azione riceve: stanza, giocatore, dati, Durable Object
@@ -117,16 +121,19 @@ const actions = {
     const n = int(b.amount);
     if (me.pend) fail(`Hai già una puntata di ${eur(me.pend)}: trasferiscila o annullala`);
     budget(me, n, 'puntare');
+    // A piatto vuoto il limite non vale: altrimenti nessuno potrebbe mettere la quota iniziale.
+    const pot = potOf(r);
+    if (r.set.max === 'pot' && pot && n > pot) fail(`Puntata oltre il piatto: vuoi puntare ${eur(n)}, nel piatto ci sono ${eur(pot)}`);
     snap(r, me.id, `puntata di ${me.name}`);
     me.pend = n; room.setDraft(me.id, 0);
-    log(r, `${me.name} punta ${eur(n)}`);
+    log(r, 'bet', [me.id], `${me.name} punta ${eur(n)}`);
   },
   transfer(r, me) {
     const n = me.pend || fail('Non hai puntate da trasferire');
     budget(me, n, 'trasferire');
     snap(r, me.id, `trasferimento di ${me.name}`);
     me.pend = 0; me.stack -= n; me.bet += n;
-    log(r, `${me.name} trasferisce ${eur(n)} nel piatto${me.stack === 0 ? ' (all-in)' : ''}`);
+    log(r, 'transfer', [me.id], `${me.name} trasferisce ${eur(n)} nel piatto${me.stack === 0 ? ' (all-in)' : ''}`);
   },
   cancel(r, me, b) {
     const p = b.to ? find(r, b.to) : me;
@@ -134,7 +141,7 @@ const actions = {
     const n = p.pend || fail('Non ci sono puntate da annullare');
     snap(r, me.id, `annullamento della puntata di ${p.name}`);
     p.pend = 0;
-    log(r, `${me.name} annulla la puntata di ${eur(n)}${p === me ? '' : ` di ${p.name}`}`);
+    log(r, 'cancel', [p.id], `${me.name} annulla la puntata di ${eur(n)}${p === me ? '' : ` di ${p.name}`}`);
   },
   give(r, me, b) {
     const n = int(b.amount), to = find(r, b.to);
@@ -142,7 +149,7 @@ const actions = {
     budget(me, n, 'dare');
     snap(r, me.id, `passaggio di ${me.name}`);
     me.stack -= n; to.stack += n;
-    log(r, `${me.name} dà ${eur(n)} a ${to.name}`, [me.id, to.id], `${me.name} dà fiches a ${to.name}`);
+    log(r, 'give', [me.id, to.id], `${me.name} dà ${eur(n)} a ${to.name}`, [me.id, to.id], `${me.name} dà fiches a ${to.name}`);
   },
   // wins: per ogni livello del piatto, elenco dei vincitori (vuoto = resta nel piatto)
   award(r, me, b) {
@@ -168,7 +175,7 @@ const actions = {
     });
     for (const p of r.players) { p.bet = 0; p.stack += got.get(p.id) || 0; }
     r.carry = carry;
-    log(r, [...got].map(([id, n]) => `${find(r, id).name} vince ${eur(n)}`).join(', ') + (carry ? ` (${eur(carry)} restano nel piatto)` : ''));
+    log(r, 'win', [...got.keys()], [...got].map(([id, n]) => `${find(r, id).name} vince ${eur(n)}`).join(', ') + (carry ? ` (${eur(carry)} restano nel piatto)` : ''));
   },
   take(r, me, b) {
     const n = int(b.amount), to = find(r, b.to), pot = potOf(r);
@@ -177,7 +184,7 @@ const actions = {
     snap(r, me.id, 'prelievo dal piatto');
     for (const p of r.players) p.bet = 0;
     r.carry = pot - n; to.stack += n; to.pend = 0;
-    log(r, `${to.name} preleva ${eur(n)} dal piatto`);
+    log(r, 'take', [to.id], `${to.name} preleva ${eur(n)} dal piatto`);
   },
   adjust(r, me, b) {
     hostOnly(r, me);
@@ -186,7 +193,7 @@ const actions = {
     if (to.stack + n < 0) fail(`${to.name} non ha ${eur(-n)} da togliere`);
     snap(r, me.id, `modifica dello stack di ${to.name}`);
     to.stack += n; to.bought += n;
-    log(r, `${to.name}: ${n > 0 ? 'ricarica di' : 'tolte'} ${eur(Math.abs(n))}`, [to.id, me.id], `${to.name}: ${n > 0 ? 'ricarica' : 'fiches tolte'}`);
+    log(r, 'adjust', [to.id], `${to.name}: ${n > 0 ? 'ricarica di' : 'tolte'} ${eur(Math.abs(n))}`, [to.id, me.id], `${to.name}: ${n > 0 ? 'ricarica' : 'fiches tolte'}`);
   },
   undo(r, me) {
     const s = r.undo[r.undo.length - 1];
@@ -194,7 +201,7 @@ const actions = {
     if (r.host !== me.id && s.by !== me.id) fail("Può annullare solo l'host o chi ha fatto l'ultima mossa");
     r.undo.pop(); r.carry = s.carry;
     for (const [id, stack, bet, bought, pend] of s.p) Object.assign(r.players.find(p => p.id === id), { stack, bet, bought, pend });
-    log(r, `${me.name} annulla: ${s.label}`);
+    log(r, 'cancel', [me.id], `${me.name} annulla: ${s.label}`);
   },
   hide(r, me, b) {
     if (r.set.vis !== 'free') fail("La visibilità è decisa dall'host");
@@ -203,23 +210,24 @@ const actions = {
   settings(r, me, b) {
     hostOnly(r, me);
     const old = r.set; r.set = cleanSettings(b.set || {}, old);
-    if (old.vis !== r.set.vis) log(r, { free: 'Ognuno decide se mostrare il proprio stack', show: "L'host rende visibili tutti gli stack", hide: "L'host nasconde tutti gli stack" }[r.set.vis]);
+    if ((old.max || 'free') !== r.set.max) log(r, 'other', [], r.set.max === 'pot' ? 'Nuova regola: non si punta oltre il piatto' : 'Nuova regola: si può puntare oltre il piatto');
+    if (old.vis !== r.set.vis) log(r, 'other', [], { free: 'Ognuno decide se mostrare il proprio stack', show: "L'host rende visibili tutti gli stack", hide: "L'host nasconde tutti gli stack" }[r.set.vis]);
   },
   host(r, me, b) {
     hostOnly(r, me);
     const to = find(r, b.to); r.host = to.id; r.hostSeen = Date.now();
-    log(r, `${to.name} è il nuovo host`);
+    log(r, 'other', [to.id], `${to.name} è il nuovo host`);
   },
   claimHost(r, me, b, room) {
     if (room.online(r.host)) fail("L'host è ancora collegato");
     if (Date.now() - (r.hostSeen || 0) < 20000) fail("L'host si è appena scollegato: riprova tra qualche secondo");
-    r.host = me.id; r.hostSeen = Date.now(); log(r, `${me.name} è il nuovo host`);
+    r.host = me.id; r.hostSeen = Date.now(); log(r, 'other', [me.id], `${me.name} è il nuovo host`);
   },
   unlock(r, me, b) { hostOnly(r, me); const p = find(r, b.to); p.claim = !p.claim; },
   leave(r, me, b, room) {
     const p = b.to ? find(r, b.to) : me;
     if (p !== me) hostOnly(r, me);
-    p.left = true; p.pend = 0; log(r, `${p.name} lascia il tavolo`);
+    p.left = true; p.pend = 0; log(r, 'other', [p.id], `${p.name} lascia il tavolo`);
     if (r.host === p.id) pickHost(r, room);
     room.drop(p.id);
   },
@@ -227,14 +235,14 @@ const actions = {
     hostOnly(r, me);
     if (potOf(r)) fail('Prima assegna il piatto');
     for (const p of r.players) p.pend = 0;
-    r.ended = true; log(r, 'Partita chiusa');
+    r.ended = true; log(r, 'other', [], 'Partita chiusa');
   },
-  reopen(r, me) { hostOnly(r, me); r.ended = false; log(r, 'Partita riaperta'); },
+  reopen(r, me) { hostOnly(r, me); r.ended = false; log(r, 'other', [], 'Partita riaperta'); },
   restart(r, me) {
     hostOnly(r, me);
     r.players = r.players.filter(p => !p.left);
     for (const p of r.players) Object.assign(p, { stack: r.set.start, bought: r.set.start, bet: 0, pend: 0 });
-    r.carry = 0; r.undo = []; r.ended = false; log(r, `Nuova partita: ${eur(r.set.start)} a testa`);
+    r.carry = 0; r.undo = []; r.ended = false; log(r, 'other', [], `Nuova partita: ${eur(r.set.start)} a testa`);
   }
 };
 const find = (r, id) => r.players.find(p => p.id === id && !p.left) || fail('Giocatore non trovato');
@@ -284,7 +292,7 @@ export class Room extends DurableObject {
     if (url.pathname === '/api/ws') return this.connect(url.searchParams.get('token'), url.searchParams.get('v'));
     try {
       const b = await req.json();
-      return json(this[{ '/api/create': 'create', '/api/join': 'join', '/api/act': 'act' }[url.pathname]](b));
+      return json(this[{ '/api/create': 'create', '/api/join': 'join', '/api/act': 'act', '/api/log': 'list' }[url.pathname]](b));
     } catch (e) {
       if (e instanceof Err) return json({ error: e.message }, 400);
       console.error(e); return json({ error: 'Errore del server' }, 500);
@@ -308,30 +316,36 @@ export class Room extends DurableObject {
     const name = cleanName(b.name), set = cleanSettings(b.set || {});
     const r = { code: b.code, set, players: [], carry: 0, log: [], undo: [], seq: 0, v: V, ended: false, hostSeen: Date.now() };
     const p = newPlayer(r, name); r.host = p.id;
-    log(r, `${name} apre la stanza`);
+    log(r, 'other', [p.id], `${name} apre la stanza`);
     this.r = r; this.push();
     return { code: r.code, token: p.token };
   }
   join(b) {
     const r = this.r || fail('Stanza non trovata: controlla il codice');
     let p = b.token && r.players.find(x => x.token === b.token);
-    if (p) { if (p.left) { p.left = false; log(r, `${p.name} torna al tavolo`); } }
+    if (p) { if (p.left) { p.left = false; log(r, 'other', [p.id], `${p.name} torna al tavolo`); } }
     else {
       const name = cleanName(b.name);
       p = r.players.find(x => x.name.toLowerCase() === name.toLowerCase());
       if (p) {
         if (!p.claim) fail("Nome già usato. Se sei tu da un altro telefono, chiedi all'host di sbloccare il tuo posto");
         p.token = rid(16); p.claim = false; p.left = false; this.drop(p.id);
-        log(r, `${p.name} rientra da un altro dispositivo`);
+        log(r, 'other', [p.id], `${p.name} rientra da un altro dispositivo`);
       } else {
         if (r.ended) fail('La partita è chiusa');
         if (r.players.length >= 20) fail('Tavolo pieno');
-        p = newPlayer(r, name); log(r, `${name} si siede al tavolo`);
+        p = newPlayer(r, name); log(r, 'other', [p.id], `${name} si siede al tavolo`);
       }
     }
     if (!r.host) r.host = p.id;
     this.push();
     return { code: r.code, token: p.token };
+  }
+  // Elenco completo delle mosse, chiesto solo quando si apre la finestra.
+  list(b) {
+    const r = this.r || fail('Stanza non trovata');
+    const me = b.token ? r.players.find(p => p.token === b.token && !p.left) || fail('Non sei più a questo tavolo') : null;
+    return { log: logView(r, me?.id, r.log), players: r.players.map(p => ({ id: p.id, name: p.name })) };
   }
   act(b) {
     const r = this.r || fail('Stanza non trovata');
@@ -375,7 +389,7 @@ export default {
       if (req.headers.get('Upgrade') !== 'websocket' || !valid(code)) return json({ error: 'Richiesta non valida' }, 400);
       return room(code).fetch(req);
     }
-    if (req.method !== 'POST' || !['/api/create', '/api/join', '/api/act'].includes(url.pathname)) return json({ error: 'Non trovato' }, 404);
+    if (req.method !== 'POST' || !['/api/create', '/api/join', '/api/act', '/api/log'].includes(url.pathname)) return json({ error: 'Non trovato' }, 404);
     let b;
     try { const t = await req.text(); if (t.length < 10000) b = JSON.parse(t); } catch { /* sotto */ }
     if (!b || typeof b !== 'object') return json({ error: 'Richiesta non valida' }, 400);
